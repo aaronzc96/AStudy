@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一间书房</title>
+  <link rel="icon" type="image/png" href="icons/icon128.png" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="fonts/fonts.css" />
+</head>
+<body>
+  <!-- 背景层 -->
+  <div class="bg-image" id="bgImage"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+  <div class="bg-glow bg-glow-3"></div>
+  <canvas id="particles"></canvas>
+  <canvas id="codeRain"></canvas>
+  <div class="crt-flicker"></div>
+
+  <main class="container">
+    <!-- 顶部状态栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo"></div>
+        <span class="brand-text">一间书房</span>
+      </div>
+      <div class="status">
+        <!-- 书签搜索框（紧凑，右上角） -->
+        <div class="bm-search-wrap" id="bmSearchWrap">
+          <svg class="bm-search-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="bookmarkSearch" type="text" placeholder="书签..." autocomplete="off" />
+          <span class="bm-search-clear" id="bmSearchClear" style="display:none;">×</span>
+          <div class="bm-suggest" id="bmSuggest"></div>
+        </div>
+        <!-- AI 入口（圆形，书签搜索右边） -->
+        <div class="ai-circle" id="aiSelect" data-type="ai">
+          <span class="ai-circle-text">AI</span>
+          <div class="cs-options">
+            <div class="cs-option" data-value="gemini">Gemini</div>
+            <div class="cs-option" data-value="chatgpt">ChatGPT</div>
+            <div class="cs-option" data-value="deepseek">DeepSeek</div>
+            <div class="cs-option" data-value="claude">Claude</div>
+            <div class="cs-option" data-value="kimi">Kimi</div>
+            <div class="cs-option" data-value="qwen">通义千问</div>
+            <div class="cs-option" data-value="yiyan">文心一言</div>
+            <div class="cs-option" data-value="perplexity">Perplexity</div>
+            <div class="cs-option" data-value="doubao">豆包</div>
+            <div class="cs-option" data-value="yuanbao">元宝</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hero 区域 -->
+    <section class="hero">
+      <h1 class="hero-title">
+        <span class="gradient-text">今日，愿你有光</span>
+      </h1>
+      <p class="hero-sub" id="greeting"></p>
+
+      <!-- 搜索框组 -->
+      <div class="search-row">
+        <!-- 搜索框 -->
+        <div class="search-wrap">
+          <div class="search-box" id="searchBox">
+            <!-- 搜索引擎图标选择器 -->
+            <div class="engine-icon-btn" id="engineIconBtn" title="切换搜索引擎">
+              <span class="engine-icon-current" id="engineIconCurrent"></span>
+            </div>
+            <!-- 引擎下拉面板 -->
+            <div class="engine-popover" id="enginePopover">
+              <div class="engine-popover-list" id="enginePopoverList"></div>
+              <div class="engine-popover-foot">
+                <button type="button" class="engine-edit-btn" id="engineEditBtn">编辑</button>
+              </div>
+            </div>
+            <input id="searchInput" type="text" placeholder="搜索你想知道的世界..." autocomplete="off" />
+            <!-- 历史查询下拉框 -->
+            <div class="history-popover" id="historyPopover">
+              <div class="history-head">
+                <span>历史记录</span>
+                <button class="history-clear" id="historyClearBtn">清空</button>
+              </div>
+              <div class="history-list" id="historyList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 搜索引擎编辑弹窗 -->
+      <div id="engineModal" class="modal-mask" style="display:none;">
+        <div class="modal">
+          <div class="modal-head">
+            <h3>编辑搜索引擎</h3>
+            <button class="modal-close" id="engineModalClose">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="engineEditList" class="engine-edit-list"></div>
+            <button type="button" class="action-btn ghost engine-add-btn" id="engineAddBtn">+ 添加搜索引擎</button>
+          </div>
+          <div class="modal-foot">
+            <button class="action-btn primary" id="engineSaveBtn">保存</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 诗句（页面最下方居中，展开时只显示全诗） -->
+    <div class="daily-quote" id="dailyQuote">
+      <div class="quote-main">
+        <span class="quote-text"></span>
+      </div>
+      <div class="quote-detail" id="quoteDetail">
+        <div class="quote-title"></div>
+        <div class="quote-author"></div>
+        <div class="quote-full"></div>
+      </div>
+    </div>
+    <!-- 诗句展开时的点击遮罩（点击关闭） -->
+    <div class="quote-backdrop" id="quoteBackdrop" style="display:none;"></div>
+
+    <footer class="footer">
+      <span class="footer-actions">
+        <button id="exportPoemsBtn" class="poem-mgr-btn" title="导出当前诗词库为 JSON 文件">导出诗词</button>
+        <button id="importPoemsBtn" class="poem-mgr-btn" title="导入 JSON 诗词文件，替换当前诗词库">导入诗词</button>
+        <button id="resetPoemsBtn" class="poem-mgr-btn" title="恢复为内置默认诗词库">恢复默认</button>
+        <button id="exportBgBtn" class="poem-mgr-btn" title="导出当前缓存的背景图（最多 10 张）为 JSON 文件">导出背景</button>
+        <button id="importBgBtn" class="poem-mgr-btn" title="导入背景图 JSON 文件，离线电脑也能用缓存背景">导入背景</button>
+        <input type="file" id="poemsFileInput" accept=".json,application/json" style="display:none;" />
+        <input type="file" id="bgFileInput" accept=".json,application/json" style="display:none;" />
+      </span>
+    </footer>
+  </main>
+
+  <!-- 编辑弹窗 -->
+  <div id="editModal" class="modal-mask" style="display:none;">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>编辑书签</h3>
+        <button class="modal-close" id="modalClose">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">
+          <span>名称</span>
+          <input type="text" id="editTitle" />
+        </label>
+        <label class="form-label">
+          <span>URL</span>
+          <input type="text" id="editUrl" />
+        </label>
+        <label class="form-label">
+          <span>所属分类</span>
+          <select id="editFolder"></select>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="action-btn ghost" id="cancelEdit">取消</button>
+        <button class="action-btn primary" id="saveEdit">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/classifier.js"></script>
+  <script src="js/coderain.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/poems.js"></script>
+  <script src="js/bookmarks.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/ai-search.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+*.log
+.env
+.workbuddy-ai/
+1.4.0_0/
