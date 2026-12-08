@@ -1,7 +1,9 @@
 // 代码雨背景（Matrix / Terminal 风格）
 (function () {
   const canvas = document.getElementById('codeRain');
-  if (!canvas) return;
+  // CSS 已通过 display:none 隐藏此画布（style.css: #codeRain）。
+  // 隐藏状态下绘制完全不可见，若仍跑 rAF 只会白白占用 CPU，故直接不启动。
+  if (!canvas || !canvas.offsetParent || canvas.offsetWidth === 0) return;
   const ctx = canvas.getContext('2d');
   let w, h, drops = [];
 

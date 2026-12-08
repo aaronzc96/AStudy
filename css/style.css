@@ -56,31 +56,11 @@
 /* 顶栏区域亮 */
 [data-bg-top="light"] .brand-text,
 [data-bg-top="light"] .brand-logo,
-[data-bg-top="light"] .status,
-[data-bg-top="light"] .bm-search-wrap,
-[data-bg-top="light"] .bm-search-wrap input,
-[data-bg-top="light"] .ai-circle {
+[data-bg-top="light"] .status {
   color: #1a1a1a;
 }
 [data-bg-top="light"] .brand-text {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
-}
-[data-bg-top="light"] .bm-search-wrap {
-  background: rgba(255, 255, 255, 0.3);
-}
-[data-bg-top="light"] .bm-search-wrap:focus-within {
-  background: rgba(255, 255, 255, 0.45);
-}
-[data-bg-top="light"] .bm-search-wrap input::placeholder {
-  color: rgba(0, 0, 0, 0.45);
-}
-[data-bg-top="light"] .ai-circle {
-  background: rgba(255, 255, 255, 0.3);
-  color: #2d6b5a;
-}
-[data-bg-top="light"] .ai-circle:hover,
-[data-bg-top="light"] .ai-circle.open {
-  background: rgba(255, 255, 255, 0.45);
 }
 /* 顶栏区域暗：保持原深色主题文字 */
 [data-bg-top="dark"] .brand-text,
@@ -90,22 +70,6 @@
 
 /* ========== 中部区域（根据 bg-mid 独立切换） ========== */
 /* 中部区域亮：搜索框、问候语、标题 */
-[data-bg-mid="light"] .search-box,
-[data-bg-mid="light"] .bm-search-wrap {
-  background: rgba(255, 255, 255, 0.3);
-}
-[data-bg-mid="light"] .search-box:focus-within,
-[data-bg-mid="light"] .bm-search-wrap:focus-within {
-  background: rgba(255, 255, 255, 0.45);
-}
-[data-bg-mid="light"] .search-box input,
-[data-bg-mid="light"] .bm-search-wrap input {
-  color: #1a1a1a;
-}
-[data-bg-mid="light"] .search-box input::placeholder,
-[data-bg-mid="light"] .bm-search-wrap input::placeholder {
-  color: rgba(0, 0, 0, 0.45);
-}
 [data-bg-mid="light"] .hero-sub {
   color: #1a1a1a;
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.4);
@@ -125,43 +89,20 @@
 /* 底部区域亮：诗句 + 右下角诗词管理按钮 */
 [data-bg-bot="light"] .daily-quote {
   color: #1a1a1a;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.4);
 }
 [data-bg-bot="light"] .quote-text {
   color: #1a1a1a;
 }
-[data-bg-bot="light"] .daily-quote.expanded {
-  background: rgba(255, 255, 255, 0.75);
-}
-[data-bg-bot="light"] .daily-quote.expanded .quote-title {
+/* 亮色壁纸上的操作按钮使用深色文字。 */
+[data-bg-bot="light"] .poem-mgr-btn {
   color: #1a1a1a;
-}
-[data-bg-bot="light"] .daily-quote.expanded .quote-author {
-  color: #4a4a4a;
-}
-[data-bg-bot="light"] .daily-quote.expanded .quote-full {
-  color: #2a2a2a;
-}
-[data-bg-bot="light"] .quote-backdrop {
-  background: rgba(255, 255, 255, 0.2);
-}
-/* 右下角诗词管理按钮：亮色背景下用深色字 + 白色磨砂背景 */
-[data-bg-bot="light"] .footer,
-[data-bg-bot="light"] .poem-mgr-btn {
-  color: #2a2a2a;
-}
-[data-bg-bot="light"] .poem-mgr-btn {
-  background: rgba(255, 255, 255, 0.35);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 [data-bg-bot="light"] .poem-mgr-btn:hover {
   color: #1a5a4a;
-  background: rgba(255, 255, 255, 0.55);
 }
 /* 底部区域暗：保持原深色主题 */
 [data-bg-bot="dark"] .daily-quote {
-  color: var(--text-2);
+  color: #f2f5f3;
 }
 
 /* ========== 通用：下拉面板、书签建议（跟随全局 data-bg） ========== */
@@ -275,7 +216,8 @@ body {
 .bg-glow {
   position: fixed; z-index: 0; pointer-events: none; border-radius: 50%;
   filter: blur(90px); opacity: 0.45;
-  animation: float 22s ease-in-out infinite;
+  /* 大面积 blur + 持续位移动画会让低性能设备持续重绘，背景保持静态更流畅。 */
+  animation: none;
 }
 .bg-glow-1 { width: 460px; height: 460px; top: -100px; left: -80px; background: rgba(125, 185, 168, 0.45); }
 .bg-glow-2 { width: 520px; height: 520px; bottom: -140px; right: -120px; background: rgba(125, 185, 168, 0.38); animation-delay: -7s; }
@@ -286,7 +228,20 @@ body {
 }
 
 #particles {
+  display: none !important;
+}
+/* 已在小尺寸画布中模糊的壁纸，聚焦和展开时只做淡入。 */
+.bg-blur-layer {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity .16s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-blur-layer { transition: none; }
 }
 #codeRain, .crt-flicker {
   display: none !important;
@@ -294,30 +249,24 @@ body {
 
 /* ========== 搜索框聚焦时：整页背景毛玻璃化 ========== */
 /* 背景层在搜索框聚焦时模糊，营造焦点感 */
-body.search-focused .bg-image,
-body.search-focused .bg-grid,
-body.search-focused .bg-glow,
-body.search-focused #particles {
-  filter: blur(16px);
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1);
+/* 聚焦时淡入预模糊副本（纯合成器动画），不再对全屏层做 blur 插值 */
+body.search-focused .bg-blur-layer {
+  opacity: 1;
 }
 /* 非搜索区域的辉光减弱，突出搜索框 */
 body.search-focused .bg-glow {
-  opacity: 0.5;
+  /* 角落光圈来自这些大面积 blur 层；聚焦时隐藏，避免和预模糊背景叠加。 */
+  opacity: 0;
 }
 /* 聚焦时：所有非搜索框元素一起模糊（问候语、顶栏、诗句等） */
 body.search-focused .container > :not(.hero) {
-  filter: blur(8px);
   opacity: 0.5;
   pointer-events: none;
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1), opacity .4s ease;
 }
 /* hero 内除搜索框外的元素也模糊（问候语、诗句、标题） */
 body.search-focused .hero > :not(.search-row) {
-  filter: blur(8px);
   opacity: 0.5;
   pointer-events: none;
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1), opacity .4s ease;
 }
 /* 搜索框聚焦时，背景层增加一层暗色遮罩，强化毛玻璃对比 */
 body.search-focused::before {
@@ -327,22 +276,22 @@ body.search-focused::before {
   background: rgba(0, 0, 0, 0.25);
   z-index: 1;
   pointer-events: none;
-  opacity: 0;
-  animation: bgFadeIn .4s ease-out forwards;
 }
-@keyframes bgFadeIn {
-  to { opacity: 1; }
+/* 性能优化：聚焦输入时冻结一切背景动画。
+   bg-glow / 粒子层持续运动会迫使上层 backdrop-filter blur 每帧重算，
+   这是输入与点击卡顿的主因；冻结后模糊结果可被缓存。 */
+body.search-focused .bg-glow,
+body.search-focused .gradient-text {
+  animation-play-state: paused;
 }
-/* 背景层默认有 filter 过渡 */
-.bg-image, .bg-grid, .bg-glow, #particles {
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1);
-}
-/* container 子元素默认有 filter 过渡 */
+/* 背景层不再设 filter 过渡：全屏 blur 的逐帧插值是点击聚焦卡顿的主因，
+   已改为淡入预模糊副本（.bg-blur-layer） */
+/* container / hero 子元素只保留 opacity 过渡：filter 直接生效，避免逐帧重算 */
 .container > * {
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1), opacity .4s ease;
+  transition: opacity .16s ease-out;
 }
 .hero > * {
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1), opacity .4s ease;
+  transition: opacity .16s ease-out;
 }
 
 /* ========== 容器 ========== */
@@ -398,7 +347,7 @@ body.search-focused::before {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--sage);
   box-shadow: 0 0 10px var(--sage);
-  animation: pulse 2.5s ease-in-out infinite;
+  animation: none;
 }
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -429,7 +378,7 @@ body.search-focused::before {
   background-clip: text;
   color: transparent;
   background-size: 200% auto;
-  animation: shine 7s linear infinite;
+  animation: none;
 }
 @keyframes shine {
   0% { background-position: 0% center; }
@@ -443,7 +392,7 @@ body.search-focused::before {
   min-height: 24px;
 }
 
-/* 诗句：固定在页面最下方居中，展开时向上扩展 */
+/* 诗句：固定在页面最下方居中 */
 .daily-quote {
   position: fixed;
   left: 50%;
@@ -453,93 +402,89 @@ body.search-focused::before {
   width: 90%;
   margin: 0;
   padding: 12px 18px;
-  color: var(--text-2);
+  color: #f2f5f3;
   font-size: 17px;
   font-family: var(--font-main);
   line-height: 1.8;
   letter-spacing: 1px;
   cursor: pointer;
-  transition: all .3s ease;
+  transition: color .2s ease;
   z-index: 40;
   text-align: center;
 }
 .daily-quote:hover {
-  color: var(--text);
+  color: #ffffff;
 }
-/* 展开后：置于最前，只显示全诗，隐藏名句 */
+/* 展开后：正文直接置于暗化的壁纸上。 */
 .daily-quote.expanded {
   z-index: 1001;
-  background: rgba(18, 24, 22, 0.7);
-  backdrop-filter: blur(36px) saturate(200%);
-  -webkit-backdrop-filter: blur(36px) saturate(200%);
-  border-radius: 24px;
-  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.7), 0 0 48px rgba(125, 185, 168, 0.15);
-  padding: 32px 40px;
-  bottom: 50%;
-  transform: translate(-50%, 50%);
-  max-width: 720px;
-  width: 90%;
-  max-height: 85vh;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(125, 185, 168, 0.4) transparent;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  padding: 32px 24px;
+  transform: none;
+  cursor: default;
+  pointer-events: none;
 }
-/* 展开后显示滚动条 */
-.daily-quote.expanded::-webkit-scrollbar {
-  width: 8px;
-  display: block;
-}
-.daily-quote.expanded::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 4px;
-}
-.daily-quote.expanded::-webkit-scrollbar-thumb {
-  background: rgba(125, 185, 168, 0.4);
-  border-radius: 4px;
-}
-.daily-quote.expanded::-webkit-scrollbar-thumb:hover {
-  background: rgba(125, 185, 168, 0.6);
+@media (prefers-reduced-motion: no-preference) {
+  .daily-quote.expanded {
+    animation: quoteFadeIn .16s ease-out;
+  }
+  @keyframes quoteFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }
 /* 展开时隐藏名句（quote-main） */
 .daily-quote.expanded .quote-main {
   display: none;
 }
-/* 展开时全诗字号调大 */
+/* 正文居中阅读，标题与作者作为落款。 */
 .daily-quote.expanded .quote-title {
-  font-size: 22px;
-  margin-bottom: 6px;
+  order: 2;
+  color: #e4e9e6;
+  font-size: 15px;
+  margin-top: 28px;
 }
 .daily-quote.expanded .quote-author {
-  font-size: 16px;
-  margin-bottom: 16px;
+  order: 3;
+  color: #bdc9c3;
+  font-size: 13px;
+  margin-top: 4px;
 }
 .daily-quote.expanded .quote-full {
-  font-size: 20px;
-  line-height: 2.1;
+  order: 1;
+  color: #f7faf8;
+  font-size: 19px;
+  line-height: 2.05;
 }
 /* 诗句展开时的点击遮罩 */
 .quote-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.68);
   cursor: pointer;
   opacity: 0;
-  transition: opacity .4s ease-out;
-}
-/* 诗句展开时，其他所有内容模糊 */
-body:has(.daily-quote.expanded) .container > :not(.daily-quote):not(.quote-backdrop) {
-  filter: blur(10px);
-  transition: filter .4s cubic-bezier(.4, 0, .2, 1);
   pointer-events: none;
-  opacity: 0.5;
 }
-body:has(.daily-quote.expanded) .bg-image,
-body:has(.daily-quote.expanded) .bg-grid,
-body:has(.daily-quote.expanded) .bg-glow,
-body:has(.daily-quote.expanded) #particles {
-  filter: blur(20px);
-  opacity: 0.4;
+.daily-quote.expanded + .quote-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* 阅读全诗时隐藏开始页控件，收起后恢复。 */
+body:has(.daily-quote.expanded) .container > :not(.daily-quote):not(.quote-backdrop) {
+  visibility: hidden;
+  pointer-events: none;
+}
+/* 壁纸沿用预模糊层，页面内容由遮罩压暗。 */
+body:has(.daily-quote.expanded) .bg-blur-layer {
+  opacity: 1;
 }
 .quote-main {
   display: flex;
@@ -552,18 +497,24 @@ body:has(.daily-quote.expanded) #particles {
   font-family: var(--font-main);
 }
 .quote-detail {
-  max-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition: all .4s ease;
+  display: none;
   text-align: center;
-  padding-top: 0;
 }
 .daily-quote.expanded .quote-detail {
-  max-height: none;
-  opacity: 1;
-  padding-top: 12px;
-  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 680px);
+  max-height: 100%;
+  overflow-y: auto;
+  pointer-events: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.daily-quote.expanded .quote-detail::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .quote-title {
   font-size: 15px;
@@ -585,8 +536,7 @@ body:has(.daily-quote.expanded) #particles {
 }
 .quote-full .poem-line {
   display: block;
-  white-space: nowrap;
-  overflow: visible;
+  overflow-wrap: anywhere;
 }
 .quote-full .poem-gap {
   display: block;
@@ -606,35 +556,25 @@ body:has(.daily-quote.expanded) #particles {
   flex: 1;
   min-width: 0;
 }
-/* 主搜索框：默认毛玻璃无边框，聚焦后加强毛玻璃 + 光晕，两端半圆 */
+/* 两处搜索框使用同一层级的平面半透明底色。 */
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(18, 24, 22, 0.25);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid transparent;
+  background: rgba(18, 24, 22, 0.42);
+  border: 0;
   border-radius: 999px;
   padding: 0 24px;
   height: 60px;
-  box-shadow: var(--glass-shadow);
-  transition: all .35s cubic-bezier(.4, 0, .2, 1);
+  box-shadow: none;
   font-family: inherit;
+  transition: background .18s ease;
 }
 .search-box:hover {
-  transform: translateY(-2px);
-  background: rgba(18, 24, 22, 0.3);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(125, 185, 168, 0.12);
+  background: rgba(18, 24, 22, 0.58);
 }
-/* 聚焦后：加强毛玻璃 + 光晕 */
 .search-box:focus-within {
-  background: rgba(18, 24, 22, 0.35);
-  backdrop-filter: blur(40px) saturate(220%);
-  -webkit-backdrop-filter: blur(40px) saturate(220%);
-  border-color: transparent;
-  transform: translateY(-2px) scale(1.005);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), 0 0 36px rgba(125, 185, 168, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: rgba(18, 24, 22, 0.58);
 }
 @keyframes borderFlow {
   0% { background-position: 0% 50%; }
@@ -653,7 +593,7 @@ body:has(.daily-quote.expanded) #particles {
   cursor: pointer;
   flex-shrink: 0;
   margin-right: 14px;
-  transition: all .3s cubic-bezier(.4, 0, .2, 1);
+  transition: opacity .16s ease-out, transform .16s ease-out;
   /* 默认隐藏 */
   opacity: 0;
   transform: translateX(-8px);
@@ -712,22 +652,20 @@ body:has(.daily-quote.expanded) #particles {
   left: 0;
   min-width: 180px;
   background: rgba(18, 22, 22, 0.85);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
   border: 1px solid rgba(125, 185, 168, 0.2);
   border-radius: 16px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
   padding: 8px;
   z-index: 2000;
   opacity: 0;
-  transform: translateY(-8px) scale(0.96);
+  transform: translateY(-8px);
   transform-origin: top left;
   pointer-events: none;
-  transition: all .25s cubic-bezier(.4, 0, .2, 1);
+  transition: opacity .25s cubic-bezier(.4, 0, .2, 1), transform .25s cubic-bezier(.4, 0, .2, 1);
 }
 .engine-popover.show {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
   pointer-events: auto;
 }
 .engine-popover-list {
@@ -801,25 +739,42 @@ body:has(.daily-quote.expanded) #particles {
   top: calc(100% + 10px);
   left: 0;
   right: 0;
-  background: rgba(18, 24, 22, 0.25);
-  backdrop-filter: blur(40px) saturate(220%);
-  -webkit-backdrop-filter: blur(40px) saturate(220%);
+  background: rgba(18, 24, 22, 0.9);
   border: 1px solid transparent;
   border-radius: 16px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), 0 0 36px rgba(125, 185, 168, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
   padding: 8px;
   z-index: 2000;
   opacity: 0;
-  transform: translateY(-8px) scale(0.96);
+  transform: translateY(-8px);
   transform-origin: top left;
   pointer-events: none;
-  transition: all .25s cubic-bezier(.4, 0, .2, 1);
+  transition: opacity .25s cubic-bezier(.4, 0, .2, 1), transform .25s cubic-bezier(.4, 0, .2, 1);
   max-height: 320px;
   overflow-y: auto;
 }
+.history-popover {
+  contain: layout paint;
+}
+
+body.search-focused .search-box input {
+  color: #d7e8e1 !important;
+  caret-color: #d7e8e1;
+}
+body.search-focused .search-box input::placeholder {
+  color: rgba(215, 232, 225, 0.55) !important;
+}
+body.search-focused .search-box,
+body.search-focused .search-box:focus-within,
+body.search-focused .history-popover {
+  background: rgba(18, 24, 22, 0.58);
+}
+body.search-focused .history-popover {
+  background: rgba(18, 24, 22, 0.88);
+}
 .history-popover.show {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
   pointer-events: auto;
 }
 .history-head {
@@ -979,8 +934,8 @@ body:has(.daily-quote.expanded) #particles {
   display: grid;
   place-items: center;
   background: rgba(18, 24, 22, 0.25);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: none;
   color: var(--accent);
   font-size: 14px;
@@ -997,15 +952,15 @@ body:has(.daily-quote.expanded) #particles {
 .ai-circle:hover {
   transform: translateY(-2px);
   background: rgba(18, 24, 22, 0.35);
-  backdrop-filter: blur(32px) saturate(220%);
-  -webkit-backdrop-filter: blur(32px) saturate(220%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: 0 10px 28px rgba(125, 185, 168, 0.22), 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 .ai-circle.open {
   z-index: 2000;
   background: rgba(18, 24, 22, 0.4);
-  backdrop-filter: blur(36px) saturate(220%);
-  -webkit-backdrop-filter: blur(36px) saturate(220%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: 0 10px 28px rgba(125, 185, 168, 0.28), 0 0 0 1px rgba(125, 185, 168, 0.15);
 }
 .ai-circle-text {
@@ -1018,23 +973,44 @@ body:has(.daily-quote.expanded) #particles {
   left: auto;
   right: 0;
   min-width: 160px;
-  background: rgba(18, 22, 22, 0.85);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  background: rgba(18, 22, 22, 0.98);
   border: 1px solid rgba(125, 185, 168, 0.2);
   border-radius: 16px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
   padding: 8px;
   z-index: 1000;
   opacity: 0;
-  transform: translateY(-8px) scale(0.96);
+  transform: translateY(-8px);
   transform-origin: top right;
   pointer-events: none;
-  transition: all .25s cubic-bezier(.4, 0, .2, 1);
+  transition: opacity .25s cubic-bezier(.4, 0, .2, 1), transform .25s cubic-bezier(.4, 0, .2, 1);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
+  text-shadow: none;
+}
+/* 毛玻璃放在无 transform 的伪元素上，避免文字被 backdrop-filter + scale 缩放糊化 */
+.ai-circle .cs-options::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  display: none;
+  z-index: -1;
 }
 .ai-circle.open .cs-options {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* 仅恢复顶栏交互，避免让透明的全屏诗词遮罩拦截点击。 */
+body.ai-open .topbar,
+body.ai-open .ai-circle .cs-options {
+  filter: none !important;
+  opacity: 1 !important;
+}
+body.ai-open .topbar {
   pointer-events: auto;
 }
 .ai-circle .cs-option {
@@ -1070,12 +1046,12 @@ body:has(.daily-quote.expanded) #particles {
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text);
+  color: #e8eeeb;
   font-size: 18px;
   font-family: inherit;
   height: 100%;
 }
-.search-box input::placeholder { color: var(--text-3); }
+.search-box input::placeholder { color: rgba(232, 238, 235, 0.58); }
 
 /* ========== 书签区 ========== */
 .bookmarks-section {
@@ -1166,33 +1142,26 @@ body:has(.daily-quote.expanded) #particles {
   box-shadow: 0 3px 10px rgba(125, 185, 168, 0.3);
 }
 
-/* 书签搜索框（默认毛玻璃无边框，聚焦后加强毛玻璃） */
+/* 书签搜索框：与主搜索框保持相同的底色和交互。 */
 .bm-search-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(18, 24, 22, 0.2);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid transparent;
+  background: rgba(18, 24, 22, 0.42);
+  border: 0;
   border-radius: 999px;
   padding: 0 14px;
   height: 36px;
   width: 180px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: all .3s cubic-bezier(.4, 0, .2, 1);
+  box-shadow: none;
+  transition: width .18s ease, background .18s ease;
   z-index: 50;
 }
 .bm-search-wrap:hover {
-  background: rgba(18, 24, 22, 0.25);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(125, 185, 168, 0.1);
+  background: rgba(18, 24, 22, 0.58);
 }
 .bm-search-wrap:focus-within {
-  background: rgba(18, 24, 22, 0.3);
-  backdrop-filter: blur(36px) saturate(220%);
-  -webkit-backdrop-filter: blur(36px) saturate(220%);
-  border-color: transparent;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(125, 185, 168, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: rgba(18, 24, 22, 0.58);
   width: 220px;
 }
 .bm-search-icon {
@@ -1254,15 +1223,14 @@ body:has(.daily-quote.expanded) #particles {
   padding: 6px;
   z-index: 2000;
   opacity: 0;
-  transform: translateY(-8px);
+  text-shadow: none;
   pointer-events: none;
-  transition: all .2s ease;
+  transition: opacity .14s ease;
   max-height: 360px;
   overflow-y: auto;
 }
 .bm-suggest.show {
   opacity: 1;
-  transform: translateY(0);
   pointer-events: auto;
 }
 .bm-suggest::-webkit-scrollbar { width: 5px; }
@@ -1530,16 +1498,15 @@ body:has(.daily-quote.expanded) #particles {
   background: transparent;
   border: none;
   border-radius: 999px;
-  padding: 4px 8px;
-  color: var(--text-3);
-  font-size: 12px;
+  padding: 6px 9px;
+  color: #f2f5f3;
+  font-size: 13px;
   font-family: inherit;
   cursor: pointer;
   transition: all .2s ease;
 }
 .poem-mgr-btn:hover {
-  color: var(--accent);
-  background: transparent;
+  color: #ffffff;
 }
 
 /* ========== 弹窗 ========== */
@@ -1634,7 +1601,7 @@ body:has(.daily-quote.expanded) #particles {
   opacity: 0;
   pointer-events: none;
   transition: all .3s ease;
-  z-index: 2000;
+  z-index: 4000; /* 高于书签面板(3100)，面板内操作提示可见 */
 }
 .toast.show {
   opacity: 1;
@@ -1658,7 +1625,7 @@ body:has(.daily-quote.expanded) #particles {
 /* 右键菜单 */
 .ctx-menu {
   position: fixed;
-  z-index: 1500;
+  z-index: 3500; /* 高于书签面板(3100)，面板内右键可用 */
   min-width: 160px;
   background: var(--bg-2);
   border: 1px solid var(--border-hi);
@@ -1682,3 +1649,375 @@ body:has(.daily-quote.expanded) #particles {
 .ctx-divider { height: 1px; background: var(--border); margin: 4px 0; }
 
 /* ========== 就绪态：暂时禁用，避免内容不显示 ========== */
+
+/* ========== 书签面板入口按钮（与 AI 圆形入口同风格） ========== */
+.panel-toggle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(18, 24, 22, 0.25);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: all .3s cubic-bezier(.4, 0, .2, 1);
+  flex-shrink: 0;
+  z-index: 100;
+  user-select: none;
+}
+.panel-toggle:hover {
+  transform: translateY(-2px);
+  background: rgba(18, 24, 22, 0.35);
+  box-shadow: 0 10px 28px rgba(125, 185, 168, 0.22), 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* 顶栏三个入口共用同一层级的底色和交互反馈。 */
+.status .bm-search-wrap,
+.status .ai-circle,
+.status .panel-toggle {
+  height: 36px;
+  background: rgba(18, 24, 22, 0.42);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background .18s ease, box-shadow .18s ease;
+}
+.status .bm-search-wrap:hover,
+.status .bm-search-wrap:focus-within,
+.status .ai-circle:hover,
+.status .ai-circle.open,
+.status .panel-toggle:hover {
+  background: rgba(18, 24, 22, 0.58);
+  box-shadow: none;
+  transform: none;
+}
+.status .bm-search-wrap {
+  transition: width .18s ease, background .18s ease;
+}
+.status .bm-search-icon {
+  color: #a8d7c7;
+}
+.status .bm-search-wrap input {
+  color: #e8eeeb;
+}
+.status .bm-search-wrap input::placeholder {
+  color: rgba(232, 238, 235, 0.58);
+}
+.status .ai-circle,
+.status .panel-toggle {
+  color: #a8d7c7;
+}
+
+/* ========== 书签面板（右侧抽屉） ========== */
+.panel-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease;
+  z-index: 3000;
+}
+.panel-backdrop.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.bookmark-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(440px, 92vw);
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.24);
+  z-index: 3100;
+  transform: translateX(100%);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform .22s ease, visibility .22s;
+}
+.bookmark-panel.open {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+.bp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.bp-title {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-main);
+  letter-spacing: 1px;
+}
+.fav-perm-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--accent);
+  background: rgba(125, 185, 168, 0.12);
+  border: 1px solid rgba(125, 185, 168, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .25s ease;
+  white-space: nowrap;
+}
+.fav-perm-btn:hover {
+  background: rgba(125, 185, 168, 0.22);
+}
+.bp-head .view-switch {
+  margin-left: auto;
+  padding: 3px;
+}
+.bp-head .view-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.bp-close {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all .2s ease;
+  flex-shrink: 0;
+}
+.bp-close:hover {
+  color: var(--text);
+  background: rgba(200, 190, 180, 0.15);
+}
+.bp-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding: 14px;
+}
+.bp-body::-webkit-scrollbar { width: 5px; }
+.bp-body::-webkit-scrollbar-thumb {
+  background: rgba(200, 190, 180, 0.3);
+  border-radius: 3px;
+}
+.bp-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.bp-groups .group-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+.bp-groups .group-card:hover {
+  transform: none;
+  border-color: var(--border);
+  box-shadow: none;
+}
+.bp-groups .group-head {
+  width: 100%;
+  padding: 13px 10px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bp-groups .group-head:hover {
+  background: rgba(125, 185, 168, 0.08);
+}
+.bp-groups .group-icon {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  box-shadow: none;
+}
+.bp-groups .group-count {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.bp-groups .group-body {
+  max-height: none;
+  overflow: visible;
+  padding: 0 4px 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookmark-panel,
+  .panel-backdrop { transition: none; }
+}
+
+/* ========== 亮色主题修复：翻转面板表面变量 ==========
+   此前 [data-bg="light"] 只翻转文字色，--bg-2/--panel 等仍为近黑色，
+   导致亮背景下「黑面板 + 深灰字」看不清 */
+[data-bg="light"] {
+  --bg: #f3f2ef;
+  --bg-2: #fbfaf8;
+  --panel: rgba(252, 251, 248, 0.88);
+  --panel-2: rgba(251, 250, 248, 0.97);
+  --border: rgba(0, 0, 0, 0.14);
+  --border-hi: rgba(45, 107, 90, 0.45);
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.16);
+  --shadow-soft: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* 硬编码深色小部件在亮主题下的翻转 */
+[data-bg="light"] .action-btn,
+[data-bg="light"] .view-switch,
+[data-bg="light"] .group-count,
+[data-bg="light"] .enter-hint {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(0, 0, 0, 0.15);
+  color: #3a3a3a;
+}
+[data-bg="light"] .action-btn:hover,
+[data-bg="light"] .view-btn:hover {
+  color: #1a1a1a;
+}
+[data-bg="light"] .action-btn.primary {
+  background: linear-gradient(135deg, #2d6b5a, #3a6b50);
+  color: #f5f5f5;
+}
+[data-bg="light"] .view-btn.active {
+  background: linear-gradient(135deg, #2d6b5a, #3a6b50);
+  color: #f5f5f5;
+}
+[data-bg="light"] .bm-search-clear {
+  background: rgba(0, 0, 0, 0.12);
+  color: #3a3a3a;
+}
+
+/* 历史记录下拉（此前遗漏的亮色覆盖） */
+[data-bg="light"] .history-popover {
+  background: rgba(255, 255, 255, 0.93);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+[data-bg="light"] .history-head span { color: #3a3a3a; }
+[data-bg="light"] .history-clear { color: #6a6a6a; }
+[data-bg="light"] .history-empty { color: #8a8a8a; }
+[data-bg="light"] .history-item { color: #2a2a2a; }
+[data-bg="light"] .history-item:hover,
+[data-bg="light"] .history-item.active { background: rgba(45, 107, 90, 0.1); }
+[data-bg="light"] .hi-text { color: #2a2a2a; }
+[data-bg="light"] .hi-del { color: #9a9a9a; }
+
+/* 书签面板抽屉在亮主题下的细节 */
+[data-bg="light"] .group-icon { box-shadow: none; }
+[data-bg="light"] .bp-close:hover { background: rgba(0, 0, 0, 0.08); }
+
+/* ========== 深色主题：照片上的文字加阴影提升可读性 ========== */
+.brand-text,
+.status {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.ai-circle-text,
+.panel-toggle {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.hero-sub {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+.search-box input,
+.search-box input::placeholder {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.daily-quote .quote-text {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.poem-mgr-btn {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+/* 渐变字不能用 text-shadow（会透过透明字形），用 drop-shadow */
+.gradient-text {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+
+/* 亮色区域改用浅色阴影 */
+[data-bg-top="light"] .brand-text,
+[data-bg-top="light"] .status {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
+}
+[data-bg-mid="light"] .hero-sub {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+[data-bg-bot="light"] .daily-quote .quote-text {
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.95);
+}
+[data-bg-bot="light"] .poem-mgr-btn {
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.95);
+}
+[data-bg-mid="light"] .gradient-text {
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.5));
+}
+
+/* 提升次级文字对比度 */
+:root { --text-3: #7c7c7c; }
+[data-bg="light"] { --text-3: #5f5f5f; }
+
+
+
+/* ================== 性能模式（页脚开关，持久化保存） ==================
+   开启后：关闭粒子画布、所有全屏 filter 模糊与 backdrop-filter 毛玻璃，
+   改用半透明纯色底替代。目的：让中文输入法逐帧合成时的开销降到最低。
+   （未开启时一切保持原设计不变） */
+body.perf-mode #particles { display: none !important; }
+body.perf-mode .bg-glow { animation: none !important; }
+body.perf-mode .bg-blur-layer { display: none !important; }
+
+/* 聚焦态不再做全屏模糊，只保留一层压暗遮罩（纯色合成几乎零成本） */
+body.perf-mode.search-focused .bg-image,
+body.perf-mode.search-focused .bg-grid,
+body.perf-mode.search-focused .bg-glow,
+body.perf-mode .bg-image,
+body.perf-mode .bg-grid {
+  filter: none !important;
+}
+body.perf-mode.search-focused .container > :not(.hero),
+body.perf-mode.search-focused .hero > :not(.search-row) {
+  filter: none !important;
+  opacity: 0.35;
+}
+body.perf-mode.search-focused::before {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* 毛玻璃全部换成半透明纯色 */
+body.perf-mode .bookmark-panel::before,
+body.perf-mode .ai-circle::before,
+body.perf-mode .ai-circle .cs-options::before,
+body.perf-mode .topbar::before {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.perf-mode .history-popover,
+body.perf-mode .engine-popover,
+body.perf-mode .ai-circle .cs-options,
+body.perf-mode .bm-suggest {
+  background: rgba(16, 20, 19, 0.95) !important;
+}
+/* 性能模式按钮高亮态 */
+.poem-mgr-btn.on {
+  color: var(--accent);
+}

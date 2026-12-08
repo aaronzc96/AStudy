@@ -16,6 +16,8 @@
   <div class="bg-glow bg-glow-2"></div>
   <div class="bg-glow bg-glow-3"></div>
   <canvas id="particles"></canvas>
+  <!-- 背景的预模糊副本：常驻并只做透明度淡入，避免聚焦时逐帧重算全屏 blur -->
+  <canvas class="bg-blur-layer" id="bgBlurLayer" aria-hidden="true"></canvas>
   <canvas id="codeRain"></canvas>
   <div class="crt-flicker"></div>
 
@@ -53,6 +55,12 @@
             <div class="cs-option" data-value="yuanbao">元宝</div>
           </div>
         </div>
+        <!-- 书签面板入口 -->
+        <button type="button" class="panel-toggle" id="bookmarkPanelBtn" title="书签面板">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -115,14 +123,14 @@
       <div class="quote-main">
         <span class="quote-text"></span>
       </div>
-      <div class="quote-detail" id="quoteDetail">
+      <div class="quote-detail" id="quoteDetail" tabindex="0" aria-label="诗词全文">
         <div class="quote-title"></div>
         <div class="quote-author"></div>
         <div class="quote-full"></div>
       </div>
     </div>
     <!-- 诗句展开时的点击遮罩（点击关闭） -->
-    <div class="quote-backdrop" id="quoteBackdrop" style="display:none;"></div>
+    <div class="quote-backdrop" id="quoteBackdrop"></div>
 
     <footer class="footer">
       <span class="footer-actions">
@@ -131,11 +139,32 @@
         <button id="resetPoemsBtn" class="poem-mgr-btn" title="恢复为内置默认诗词库">恢复默认</button>
         <button id="exportBgBtn" class="poem-mgr-btn" title="导出当前缓存的背景图（最多 10 张）为 JSON 文件">导出背景</button>
         <button id="importBgBtn" class="poem-mgr-btn" title="导入背景图 JSON 文件，离线电脑也能用缓存背景">导入背景</button>
+        <button id="perfModeBtn" class="poem-mgr-btn" title="关闭全屏模糊、毛玻璃与粒子动画，输入法打字更跟手">性能模式</button>
         <input type="file" id="poemsFileInput" accept=".json,application/json" style="display:none;" />
         <input type="file" id="bgFileInput" accept=".json,application/json" style="display:none;" />
       </span>
     </footer>
   </main>
+
+  <!-- 书签面板（右侧抽屉） -->
+  <div id="panelBackdrop" class="panel-backdrop"></div>
+  <aside id="bookmarkPanel" class="bookmark-panel">
+    <div class="bp-head">
+      <span class="bp-title">书签</span>
+      <button type="button" class="fav-perm-btn" id="favPermBtn" title="显示各网站的图标需要授权访问所有网站">开启网站图标</button>
+      <div class="view-switch" id="viewSwitch">
+        <button type="button" class="view-btn" data-mode="folder">文件夹</button>
+        <button type="button" class="view-btn" data-mode="smart">智能</button>
+      </div>
+      <button type="button" class="bp-close" id="bpClose" title="关闭">×</button>
+    </div>
+    <div class="bp-body">
+      <div id="bookmarkGroups" class="bp-groups"></div>
+      <div id="emptyTip" class="empty-tip" style="display:none;">
+        <p>还没有书签，去浏览器里收藏几个吧</p>
+      </div>
+    </div>
+  </aside>
 
   <!-- 编辑弹窗 -->
   <div id="editModal" class="modal-mask" style="display:none;">
@@ -170,9 +199,9 @@
 
   <script src="js/config.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/idb.js"></script>
   <script src="js/classifier.js"></script>
   <script src="js/coderain.js"></script>
-  <script src="js/particles.js"></script>
   <script src="js/poems.js"></script>
   <script src="js/bookmarks.js"></script>
   <script src="js/search.js"></script>

@@ -3,4 +3,5 @@ node_modules/
 *.log
 .env
 .workbuddy-ai/
+.workbuddy/
 1.4.0_0/

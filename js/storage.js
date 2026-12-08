@@ -2,12 +2,23 @@
 const Storage = {
   get(key) {
     return new Promise((resolve) => {
-      chrome.storage.local.get(key, (res) => resolve(res[key]));
+      try {
+        chrome.storage.local.get(key, (res) => {
+          if (chrome.runtime.lastError) {
+            console.warn('[storage] get 失败:', chrome.runtime.lastError.message);
+            resolve(undefined);
+            return;
+          }
+          resolve(res ? res[key] : undefined);
+        });
+      } catch (e) { console.warn('[storage] get 异常:', e); resolve(undefined); }
     });
   },
   set(key, value) {
     return new Promise((resolve) => {
-      chrome.storage.local.set({ [key]: value }, () => resolve(true));
+      try {
+        chrome.storage.local.set({ [key]: value }, () => resolve(true));
+      } catch (e) { console.warn('[storage] set 异常:', e); resolve(false); }
     });
   },
   // ===== 多键读写（回调形式封装，兼容不支持 Promise 版 storage API 的旧版 Chromium）=====
@@ -46,20 +57,43 @@ const Storage = {
       } catch (e) { console.warn('[storage] remove 异常:', e); resolve(false); }
     });
   },
-  // 书签状态缓存：{ [url]: 'ok' | 'err' | 'testing' | timestamp }
-  async getStatusMap() {
-    return (await this.get('bm_status_map')) || {};
+
+  // ===== 设置项：写入 chrome.storage.sync 实现跨设备同步，本地作为兜底镜像 =====
+  _syncGet(keys) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.sync.get(keys, (res) => {
+          if (chrome.runtime.lastError) { resolve(null); return; }
+          resolve(res || {});
+        });
+      } catch (e) { resolve(null); }
+    });
   },
-  async setStatusMap(map) {
-    return this.set('bm_status_map', map);
+  _syncSet(obj) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.sync.set(obj, () => {
+          if (chrome.runtime.lastError) { resolve(false); return; }
+          resolve(true);
+        });
+      } catch (e) { resolve(false); }
+    });
   },
   async getSetting(key, defVal) {
+    // 优先读同步区；为空时回退本地（兼容升级前只存本地的旧数据）
+    const synced = await this._syncGet('settings');
+    if (synced && synced.settings && key in synced.settings) {
+      return synced.settings[key];
+    }
     const all = (await this.get('settings')) || {};
     return key in all ? all[key] : defVal;
   },
   async setSetting(key, val) {
     const all = (await this.get('settings')) || {};
     all[key] = val;
-    return this.set('settings', all);
+    await this.set('settings', all);
+    const ok = await this._syncSet({ settings: all });
+    if (!ok) console.warn('[storage] sync 写入失败（可能超配额），已保留本地');
+    return ok;
   }
 };

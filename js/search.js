@@ -4,6 +4,7 @@ const Search = {
   engines: {}, // 当前生效的引擎集合（默认 + 用户自定义）
   history: [], // 搜索历史记录
   historyActiveIdx: -1, // 键盘导航当前高亮项
+  _composing: false, // 是否处于输入法组合输入中（拼音未上屏）
 
   init() {
     this.loadEngines();
@@ -67,19 +68,33 @@ const Search = {
   },
 
   // 渲染历史记录列表
+  // 性能关键：打字/退格的每个按键都会走到这里。
+  // 1) 内容与上次一致时只切换高亮 class，不重建 DOM ——
+  //    反复重建会迫使带 backdrop-filter 的下拉面板整块重新计算，是输入卡顿的主因
+  // 2) 点击/删除用事件委托，只在 bind() 里绑定一次
+  _lastHistorySig: '',
+
   renderHistory(filterText = '') {
     const list = document.getElementById('historyList');
     if (!list) return;
 
-    let filtered = this.history;
-    if (filterText) {
-      filtered = this.history.filter(q =>
-        q.toLowerCase().includes(filterText.toLowerCase())
-      );
-    }
+    const filtered = this.getFilteredHistory(filterText);
 
     if (!filtered.length) {
-      list.innerHTML = `<div class="history-empty">${filterText ? '无匹配的历史记录' : '暂无搜索记录'}</div>`;
+      const emptyMsg = `<div class="history-empty">${filterText ? '无匹配的历史记录' : '暂无搜索记录'}</div>`;
+      if (this._lastHistorySig !== emptyMsg) {
+        list.innerHTML = emptyMsg;
+        this._lastHistorySig = emptyMsg;
+      }
+      return;
+    }
+
+    // 签名相同（同样的过滤结果）：只更新高亮，不重建 DOM
+    const sig = filterText + '\u0000' + filtered.join('\u0001');
+    if (sig === this._lastHistorySig) {
+      list.querySelectorAll('.history-item').forEach(el => {
+        el.classList.toggle('active', parseInt(el.dataset.idx, 10) === this.historyActiveIdx);
+      });
       return;
     }
 
@@ -97,28 +112,7 @@ const Search = {
     `).join('');
 
     list.innerHTML = items;
-
-    // 绑定点击事件
-    list.querySelectorAll('.history-item').forEach(el => {
-      el.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        const delBtn = e.target.closest('.hi-del');
-        if (delBtn) {
-          e.stopPropagation();
-          this.removeFromHistory(delBtn.dataset.value);
-          return;
-        }
-        const val = el.dataset.value;
-        if (val) {
-          const input = document.getElementById('searchInput');
-          if (input) {
-            input.value = val;
-            this.hideHistory();
-            this.doSearch(val);
-          }
-        }
-      });
-    });
+    this._lastHistorySig = sig;
   },
 
   // 从历史中删除一条记录
@@ -237,23 +231,56 @@ const Search = {
       }
     });
 
-    // 输入框输入时：过滤历史或隐藏历史
-    input.addEventListener('input', () => {
-      const val = input.value.trim();
-      if (val) {
-        // 有输入时，过滤历史显示
-        if (historyPopover && historyPopover.classList.contains('show')) {
-          this.historyActiveIdx = -1;
-          this.renderHistory(val);
-        }
-      } else {
-        // 清空输入时，显示所有历史
-        if (historyPopover && historyPopover.classList.contains('show')) {
-          this.historyActiveIdx = -1;
-          this.renderHistory();
-        }
+    // 中文输入法（IME）组合期间：完全不做任何 DOM 操作
+    // 组合过程中改 DOM 会打断 Chrome 的输入法合成，逐键触发重排 + 毛玻璃重算 = 卡顿
+    // 组合结束（compositionend）后再补一次渲染即可
+    input.addEventListener('compositionstart', () => { this._composing = true; });
+    input.addEventListener('compositionend', () => {
+      this._composing = false;
+      // 上屏后补渲染一次（input 事件在 compositionend 之后由浏览器补发，这里兜底）
+      if (historyPopover && historyPopover.classList.contains('show')) {
+        this.historyActiveIdx = -1;
+        this.renderHistory(input.value.trim());
       }
     });
+
+    // 输入框输入时：过滤历史或隐藏历史
+    // rAF 合帧：快速打字/连按退格时每帧最多渲染一次，不逐键重建
+    let historyRenderPending = false;
+    input.addEventListener('input', (e) => {
+      // 组合输入中直接返回：拼音还没上屏，拿去匹配历史没有意义，只会拖慢输入法
+      if (this._composing || e.isComposing) return;
+      if (!(historyPopover && historyPopover.classList.contains('show'))) return;
+      if (historyRenderPending) return;
+      historyRenderPending = true;
+      requestAnimationFrame(() => {
+        historyRenderPending = false;
+        this.historyActiveIdx = -1;
+        this.renderHistory(input.value.trim());
+      });
+    });
+
+    // 历史列表事件委托：只在初始化时绑定一次（配合 renderHistory 的按需重建）
+    const historyListEl = document.getElementById('historyList');
+    if (historyListEl) {
+      historyListEl.addEventListener('mousedown', (e) => {
+        const item = e.target.closest('.history-item');
+        if (!item) return;
+        e.preventDefault();
+        const delBtn = e.target.closest('.hi-del');
+        if (delBtn) {
+          e.stopPropagation();
+          this.removeFromHistory(delBtn.dataset.value);
+          return;
+        }
+        const val = item.dataset.value;
+        if (val) {
+          input.value = val;
+          this.hideHistory();
+          this.doSearch(val);
+        }
+      });
+    }
 
     input.addEventListener('blur', () => {
       // 延迟检查，让下拉的 mousedown/click 先处理
@@ -275,6 +302,11 @@ const Search = {
 
     // 回车搜索
     input.addEventListener('keydown', (e) => {
+      // 输入法组合期间的一切按键都交还输入法：
+      // 1) 选候选词时的方向键不再被历史列表导航抢走
+      // 2) 用回车确认候选词不会直接发起搜索（原先会）
+      if (e.isComposing || this._composing || e.keyCode === 229) return;
+
       // 如果历史下拉框显示中，支持键盘导航
       if (historyPopover && historyPopover.classList.contains('show')) {
         const filtered = this.getFilteredHistory(input.value.trim());

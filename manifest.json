@@ -1,18 +1,21 @@
 {
   "manifest_version": 3,
   "name": "一间书房",
-  "version": "1.0.0",
-  "description": "一间书房 · 温柔的浏览器开始页：多搜索引擎、AI 直达提问、书签自动归类与管理、有效性检测",
+  "version": "1.1.1",
+  "description": "一间书房 · 温柔的浏览器开始页：多搜索引擎、AI 直达提问、书签自动归类与管理、每日诗词与风景背景",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
   "permissions": [
     "bookmarks",
     "storage",
-    "unlimitedStorage",
     "favicon"
   ],
   "host_permissions": [
+    "https://picsum.photos/*",
+    "https://v2.jinrishici.com/*"
+  ],
+  "optional_host_permissions": [
     "<all_urls>"
   ],
   "background": {

@@ -1,5 +1,7 @@
 // 主应用入口
 const App = {
+  _bgObjUrl: null, // 当前背景的 objectURL（用于释放内存）
+
   init() {
     this.heroTitle();
     this.greeting();
@@ -11,24 +13,10 @@ const App = {
     AISearch.init();
     Bookmarks.init();
 
-    // 编辑弹窗
-    const modalClose = document.getElementById('modalClose');
-    if (modalClose) modalClose.addEventListener('click', () => Bookmarks.closeEdit());
-    const cancelEdit = document.getElementById('cancelEdit');
-    if (cancelEdit) cancelEdit.addEventListener('click', () => Bookmarks.closeEdit());
-    const saveEdit = document.getElementById('saveEdit');
-    if (saveEdit) saveEdit.addEventListener('click', () => Bookmarks.saveEdit());
-    const editModal = document.getElementById('editModal');
-    if (editModal) {
-      editModal.addEventListener('click', (e) => {
-        if (e.target.id === 'editModal') Bookmarks.closeEdit();
-      });
-    }
-
-    // 全局点击关闭右键菜单
+    // 全局点击关闭右键菜单与下拉
     document.addEventListener('click', () => this.hideContextMenu());
 
-    // ESC 关闭弹窗
+    // ESC 关闭弹窗 / 菜单
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (Bookmarks.closeEdit) Bookmarks.closeEdit();
@@ -36,6 +24,8 @@ const App = {
       }
     });
 
+    // 性能模式（关闭全屏模糊 / 毛玻璃 / 粒子，输入法更跟手）
+    this.initPerfMode();
     // 诗词库管理
     this.initPoemManager();
     // 背景图导入导出
@@ -52,119 +42,192 @@ const App = {
   },
 
   // ============== 背景图片 ==============
-  // 每次刷新随机选一张，本地保留 10 张，每天下载一张新图
+  // 每次刷新随机选一张，本地保留 10 张（IndexedDB 存 Blob），每天下载一张新图
   // 直接在前端 fetch + 存储，避开 service worker 休眠问题
+  // 任何存储环节失败都不阻塞显示：最终一定回退到内置兜底图
   async loadBackground() {
     const el = document.getElementById('bgImage');
     if (!el) return;
     try {
-      // 读取本地缓存的图片库
-      const stored = await Storage.getAll(['bg_images', 'bg_last_fetch']);
-      let images = (stored.bg_images && Array.isArray(stored.bg_images)) ? stored.bg_images : [];
-      const lastFetch = stored.bg_last_fetch || '';
-      const today = new Date().toISOString().slice(0, 10);
+      // 旧版本把 base64 数组存在 chrome.storage.local，先迁移到 IndexedDB
+      await this.migrateLegacyBackgrounds();
+    } catch (e) { console.warn('[背景] 迁移异常:', e); }
 
-      if (images.length) {
-        // 有缓存：先显示，绝不让网络请求阻塞背景（离线时下载最长挂 30s）
-        this.showRandomBackground(images, el);
-        // 今日首次 → 后台静默下载新图入库（下次刷新进入随机池）
-        if (lastFetch !== today) {
-          this.updateBackgrounds(images, today);
-        } else if (images.length < 10) {
-          this.supplementBackgrounds(images, today);
-        }
-        return;
-      }
-
-      // 无缓存：先亮内置兜底图，再尝试下载（离线时兜底图立刻可见）
-      this.showBuiltinBackground(el);
-      const newImg = await this.fetchOneBackground();
-      if (newImg) {
-        images.push(newImg);
-        await Storage.setAll({ bg_images: images, bg_last_fetch: today });
-        this.supplementBackgrounds(images, today);
-        this.showRandomBackground(images, el);
-      }
+    let blobs = [];
+    try {
+      blobs = (await IDB.get('bg_blobs')) || [];
     } catch (e) {
-      console.warn('[背景] 加载异常:', e);
+      console.warn('[背景] IndexedDB 不可用，仅本次会话使用兜底背景:', e);
+    }
+    if (!Array.isArray(blobs)) blobs = [];
+
+    let lastFetch = '';
+    try {
+      const stored = await Storage.getAll(['bg_last_fetch']);
+      lastFetch = stored.bg_last_fetch || '';
+    } catch (e) { /* 忽略：仅影响每日下载节奏 */ }
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (blobs.length) {
+      // 有缓存：先显示，绝不让网络请求阻塞背景（离线时下载最长挂 30s）
+      this.showRandomBackground(blobs, el);
+      // 今日首次 → 后台静默下载新图入库（下次刷新进入随机池）
+      if (lastFetch !== today) {
+        this.updateBackgrounds(blobs, today);
+      } else if (blobs.length < 10) {
+        this.supplementBackgrounds(blobs, today);
+      }
+      return;
+    }
+
+    // 无缓存：先亮内置兜底图，再尝试下载（离线时兜底图立刻可见）
+    this.showBuiltinBackground(el);
+    // 离线时不发起必然失败的网络请求，也不制造无意义的控制台告警。
+    if (!navigator.onLine) return;
+    const blob = await this.fetchOneBackground();
+    if (blob) {
+      blobs.push(blob);
+      try {
+        await IDB.set('bg_blobs', blobs);
+        await Storage.setAll({ bg_last_fetch: today });
+      } catch (e) { console.warn('[背景] 存储失败（不影响本次显示）:', e); }
+      this.supplementBackgrounds(blobs, today);
+      this.showRandomBackground(blobs, el);
     }
   },
 
+  // 旧数据迁移：chrome.storage.local 的 base64 数组 → IndexedDB 的 Blob 数组
+  async migrateLegacyBackgrounds() {
+    try {
+      const stored = await Storage.getAll(['bg_images']);
+      const legacy = stored.bg_images;
+      if (!Array.isArray(legacy)) return;
+      const blobs = [];
+      for (const dataUrl of legacy) {
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+          try { blobs.push(await BlobUtil.dataUrlToBlob(dataUrl)); } catch (e) { /* 跳过损坏项 */ }
+        }
+      }
+      // 只有全部转换成功才落库并清旧键；否则保留旧键下次重试
+      if (blobs.length && blobs.length === legacy.length) {
+        await IDB.set('bg_blobs', blobs.slice(-10));
+        await Storage.removeKey('bg_images');
+        console.info('[背景] 已迁移', blobs.length, '张至 IndexedDB');
+      } else if (legacy.length && !blobs.length) {
+        await Storage.removeKey('bg_images'); // 全部损坏，直接清掉空壳
+      } else {
+        await IDB.set('bg_blobs', blobs.slice(-10));
+        await Storage.removeKey('bg_images'); // 部分成功也落库，避免反复解析大字符串
+        console.warn('[背景] 迁移部分成功:', blobs.length, '/', legacy.length);
+      }
+    } catch (e) {
+      console.warn('[背景] 迁移失败:', e);
+    }
+  },
+
+  // 用已解码的壁纸生成小尺寸模糊副本，交互时只切换其透明度。
+  setBgImage(img) {
+    const el = document.getElementById('bgImage');
+    if (el) {
+      el.style.backgroundImage = `url("${img.src}")`;
+      el.classList.add('loaded');
+    }
+    const canvas = document.getElementById('bgBlurLayer');
+    const ctx = canvas?.getContext('2d');
+    if (!ctx) return;
+
+    const scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.width = width;
+    canvas.height = height;
+    // 先铺底，再把模糊图绘制到画布边缘之外，避免留下透明边。
+    ctx.drawImage(img, 0, 0, width, height);
+    const radius = Math.max(1, Math.round(Math.min(width, height) / 60));
+    const bleed = radius * 3;
+    ctx.filter = `blur(${radius}px)`;
+    ctx.drawImage(img, -bleed, -bleed, width + bleed * 2, height + bleed * 2);
+  },
+
   // 随机展示一张缓存背景；图片损坏时自动剔除并重试，全部损坏回退内置背景
-  showRandomBackground(images, el) {
-    if (!images.length) { this.showBuiltinBackground(el); return; }
-    const idx = Math.floor(Math.random() * images.length);
-    const img = images[idx];
+  showRandomBackground(blobs, el) {
+    if (!blobs.length) { this.showBuiltinBackground(el); return; }
+    const idx = Math.floor(Math.random() * blobs.length);
+    const blob = blobs[idx];
+    if (!(blob instanceof Blob)) {
+      blobs.splice(idx, 1);
+      Promise.resolve(IDB.set('bg_blobs', blobs)).catch(() => {});
+      this.showRandomBackground(blobs, el);
+      return;
+    }
+    const objUrl = URL.createObjectURL(blob);
     const tmp = new Image();
     tmp.onload = async () => {
-      el.style.backgroundImage = `url("${img}")`;
-      el.classList.add('loaded');
+      // 释放上一张的 objectURL
+      if (this._bgObjUrl && this._bgObjUrl !== objUrl) URL.revokeObjectURL(this._bgObjUrl);
+      this._bgObjUrl = objUrl;
+      this.setBgImage(tmp);
       // 按区域计算亮度：顶栏、中部、底部独立判断
-      const regions = await this.getImageRegionalBrightness(tmp);
-      document.documentElement.dataset.bgTop = regions.top > 0.5 ? 'light' : 'dark';
-      document.documentElement.dataset.bgMid = regions.mid > 0.5 ? 'light' : 'dark';
-      document.documentElement.dataset.bgBot = regions.bot > 0.5 ? 'light' : 'dark';
-      // 整体主题（用于全局变量）：取中部为代表
-      document.documentElement.dataset.bg = regions.mid > 0.5 ? 'light' : 'dark';
-      console.info('[背景] 亮度: 顶%.2f 中%.2f 底%.2f → %s/%s/%s',
-        regions.top, regions.mid, regions.bot,
-        document.documentElement.dataset.bgTop,
-        document.documentElement.dataset.bgMid,
-        document.documentElement.dataset.bgBot);
+      this.applyBrightnessTheme(await this.getImageRegionalBrightness(tmp));
     };
-    tmp.onerror = async () => {
-      console.warn('[背景] 图片数据损坏，剔除后重试（剩余', images.length - 1, '张）');
-      images.splice(idx, 1);
-      await Storage.setAll({ bg_images: images });
-      this.showRandomBackground(images, el);
+    tmp.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      console.warn('[背景] 图片数据损坏，剔除后重试（剩余', blobs.length - 1, '张）');
+      blobs.splice(idx, 1);
+      Promise.resolve(IDB.set('bg_blobs', blobs)).catch(() => {});
+      this.showRandomBackground(blobs, el);
     };
-    tmp.src = img;
+    tmp.src = objUrl;
   },
 
   // 内置兜底背景（离线且无缓存时）
   showBuiltinBackground(el) {
-    console.warn('[背景] 无可用缓存，使用内置默认背景');
+    console.info('[背景] 无可用缓存，使用内置默认背景');
     const builtins = ['images/bg1.jpg', 'images/bg2.jpg', 'images/bg3.jpg'];
     const fallback = builtins[Math.floor(Math.random() * builtins.length)];
     const tmp = new Image();
     tmp.onload = async () => {
-      el.style.backgroundImage = `url("${fallback}")`;
-      el.classList.add('loaded');
-      const regions = await this.getImageRegionalBrightness(tmp);
-      document.documentElement.dataset.bgTop = regions.top > 0.5 ? 'light' : 'dark';
-      document.documentElement.dataset.bgMid = regions.mid > 0.5 ? 'light' : 'dark';
-      document.documentElement.dataset.bgBot = regions.bot > 0.5 ? 'light' : 'dark';
-      document.documentElement.dataset.bg = regions.mid > 0.5 ? 'light' : 'dark';
-      console.info('[背景] 使用内置默认:', fallback, '亮度:', regions);
+      this.setBgImage(tmp);
+      this.applyBrightnessTheme(await this.getImageRegionalBrightness(tmp));
     };
     tmp.src = fallback;
   },
 
+  // 将区域亮度应用到主题属性：阈值 0.55 偏保守，
+  // 中等亮度图片宁可按暗色处理（暗色文字 + 阴影比亮色文字更耐噪）
+  applyBrightnessTheme(regions) {
+    const r = regions || { top: 0.5, mid: 0.5, bot: 0.5 };
+    document.documentElement.dataset.bgTop = r.top > 0.55 ? 'light' : 'dark';
+    document.documentElement.dataset.bgMid = r.mid > 0.55 ? 'light' : 'dark';
+    document.documentElement.dataset.bgBot = r.bot > 0.55 ? 'light' : 'dark';
+    // 整体主题（用于全局变量）：取中部为代表
+    document.documentElement.dataset.bg = r.mid > 0.55 ? 'light' : 'dark';
+  },
+
   // 后台静默更新：下载今日新图入库，不阻塞当前显示
-  async updateBackgrounds(images, today) {
+  async updateBackgrounds(blobs, today) {
     try {
-      console.log('[背景] 后台下载今日新图...');
-      const newImg = await this.fetchOneBackground();
-      if (!newImg) return;
-      images.push(newImg);
-      if (images.length > 10) images = images.slice(images.length - 10);
-      await Storage.setAll({ bg_images: images, bg_last_fetch: today });
-      console.log('[背景] 今日新图已入库，共', images.length, '张');
-      if (images.length < 10) this.supplementBackgrounds(images, today);
+      const blob = await this.fetchOneBackground();
+      if (!blob) return;
+      blobs.push(blob);
+      if (blobs.length > 10) blobs = blobs.slice(blobs.length - 10);
+      await IDB.set('bg_blobs', blobs);
+      await Storage.setAll({ bg_last_fetch: today });
+      if (blobs.length < 10) this.supplementBackgrounds(blobs, today);
     } catch (e) {
       console.warn('[背景] 后台更新失败:', e);
     }
   },
 
   // 后台补充图片到 10 张（不阻塞显示）
-  async supplementBackgrounds(images, today) {
-    while (images.length < 10) {
+  async supplementBackgrounds(blobs, today) {
+    while (blobs.length < 10) {
       try {
-        const img = await this.fetchOneBackground();
-        if (!img) break;
-        images.push(img);
-        await Storage.setAll({ bg_images: images, bg_last_fetch: today });
-        console.log('[背景] 补充至', images.length, '张');
+        const blob = await this.fetchOneBackground();
+        if (!blob) break;
+        blobs.push(blob);
+        await IDB.set('bg_blobs', blobs);
+        await Storage.setAll({ bg_last_fetch: today });
       } catch (e) {
         console.warn('[背景] 补充失败:', e);
         break;
@@ -172,7 +235,7 @@ const App = {
     }
   },
 
-  // 下载单张背景图（前端 fetch，Picsum 随机图）
+  // 下载单张背景图（前端 fetch，Picsum 随机图），返回 Blob 或 null
   async fetchOneBackground() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error('timeout')), 30000);
@@ -192,26 +255,17 @@ const App = {
         console.warn('[背景] 图片过大:', (blob.size / 1024 / 1024).toFixed(1), 'MB');
         return null;
       }
-      const base64 = await this.blobToBase64(blob);
-      console.log('[背景] 下载成功:', (blob.size / 1024).toFixed(0), 'KB');
-      return base64;
+      if (!/^image\//.test(blob.type || '')) {
+        console.warn('[背景] 非图片类型:', blob.type);
+        return null;
+      }
+      return blob;
     } catch (err) {
       clearTimeout(timer);
       console.warn('[背景] 下载异常:', err && err.message);
       return null;
     }
   },
-
-  // Blob 转 base64
-  blobToBase64(blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  },
-
   // 按区域计算已加载 Image 的亮度
   // 返回 { top, mid, bot }，每个值 0=纯黑, 1=纯白
   // 分别对应页面顶栏区、中部搜索框区、底部诗句区
@@ -284,28 +338,23 @@ const App = {
     const defaultPoems = window.POEMS || [];
     // 合并：用户库 + 默认库（用户库排前面，便于优先展示新获取的诗）
     const localPool = [...userPoems, ...defaultPoems];
-    console.info('[诗词] dailyQuote 启动, online =', navigator.onLine,
-      '用户库:', userPoems.length, '默认库:', defaultPoems.length, '合计:', localPool.length);
 
-    // 立即从合并库展示一首（用时分秒作种子，避免每次都选第一首）
+    // 以日期为种子：同一天内刷新始终是同一首（真·每日一句）
+    const now = new Date();
+    const daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
     if (localPool.length > 0) {
-      const now = new Date();
-      const seed = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      const idx = seed % localPool.length;
-      this.renderPoem(localPool[idx]);
+      this.renderPoem(localPool[daySeed % localPool.length]);
     } else {
       console.warn('[诗词] 本地库为空，无法展示');
     }
 
     // 在线时后台获取一首新诗入库（不阻塞展示）
     if (navigator.onLine) {
-      console.info('[诗词] 开始在线获取...');
       this.fetchOnlinePoem().then(async (online) => {
-        console.info('[诗词] 在线获取结果:', online);
         if (!online) return;
         // 校验是否有全文，且全文长度大于名句（避免只有一句的污染库）
         if (!online.full || online.full.length <= online.excerpt.length + 5) {
-          console.warn('[诗词] 全文长度不足，不入库:', online.full, 'vs', online.excerpt);
+          console.warn('[诗词] 全文长度不足，不入库');
           return;
         }
         // 按 title + author 去重（同时检查用户库与默认库）
@@ -314,16 +363,14 @@ const App = {
         const exists = [...cur, ...defaultPoems].some(p =>
           p.title === online.title && p.author === online.author
         );
-        if (exists) { console.info('[诗词] 已存在，不入库'); return; }
+        if (exists) return;
         const merged = [online, ...cur].slice(0, 500);
         await Storage.setAll({ user_poems: merged });
-        console.info('[诗词] 已入库，用户库:', merged.length, '合计:', merged.length + defaultPoems.length);
-        // 用新获取的诗替换当前展示
+        // 用新获取的诗替换当前展示（当日首次获取到新诗时）
         this.renderPoem(online);
       }).catch((err) => { console.warn('[诗词] 后台获取异常:', err); });
     }
   },
-
   // 渲染一首诗词到页面
   renderPoem(p) {
     const root = document.getElementById('dailyQuote');
@@ -352,7 +399,6 @@ const App = {
               // 端口关闭错误时重试一次（service worker 刚唤醒的典型场景）
               if (!retried && /port closed|before a response/i.test(msg)) {
                 retried = true;
-                console.info('[诗词] 端口提前关闭，300ms 后重试...');
                 setTimeout(send, 300);
                 return;
               }
@@ -380,11 +426,7 @@ const App = {
   async fetchOnlinePoem() {
     try {
       const resp = await this.sendFetchPoemMsg();
-      console.info('[诗词] background 响应:', resp);
       if (!resp || !resp.ok || !resp.data || !resp.data.origin) {
-        const errInfo = resp && resp.error ? resp.error
-          : (resp ? `ok=${resp.ok}, data=${!!resp.data}` : 'null response');
-        console.warn('[诗词] 响应无效:', errInfo);
         return null;
       }
       const data = resp.data;
@@ -408,7 +450,6 @@ const App = {
       }
       if (!full) full = excerpt;
       if (!excerpt) return null;
-      console.info('[诗词] 获取成功:', title, author, '全文长度:', full.length);
       return { title, author, excerpt, full };
     } catch (e) {
       console.warn('[诗词] 获取异常:', e);
@@ -425,11 +466,6 @@ const App = {
       e.stopPropagation();
       if (!root.classList.contains('expanded')) {
         root.classList.add('expanded');
-        if (backdrop) {
-          backdrop.style.display = 'block';
-          // 强制重排后设置 opacity 触发动画
-          requestAnimationFrame(() => { backdrop.style.opacity = '1'; });
-        }
       }
     });
     // 点击遮罩（诗句边框之外）：收起
@@ -437,18 +473,12 @@ const App = {
       backdrop.addEventListener('click', (e) => {
         e.stopPropagation();
         root.classList.remove('expanded');
-        backdrop.style.opacity = '0';
-        setTimeout(() => { backdrop.style.display = 'none'; }, 400);
       });
     }
     // ESC 收起
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && root.classList.contains('expanded')) {
         root.classList.remove('expanded');
-        if (backdrop) {
-          backdrop.style.opacity = '0';
-          setTimeout(() => { backdrop.style.display = 'none'; }, 400);
-        }
       }
     });
     // 点击页面其他地方关闭下拉
@@ -472,6 +502,30 @@ const App = {
       lines.splice(mid, 0, '<span class="poem-gap"></span>');
     }
     return lines.join('');
+  },
+  // ============== 性能模式 ==============
+  // 页脚按钮开关；状态存 settings.perf_mode，跨会话保留
+  async initPerfMode() {
+    const btn = document.getElementById('perfModeBtn');
+    if (!btn) return;
+    let on = false;
+    try {
+      on = (await Storage.getSetting('perf_mode', false)) === true;
+    } catch (e) { on = false; }
+
+    const apply = () => {
+      document.body.classList.toggle('perf-mode', on);
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? '性能模式：开' : '性能模式';
+    };
+    apply();
+
+    btn.addEventListener('click', async () => {
+      on = !on;
+      apply();
+      await Storage.setSetting('perf_mode', on);
+      this.toast(on ? '性能模式已开启：模糊与粒子已关闭' : '性能模式已关闭：恢复全部动效', 'ok');
+    });
   },
 
   // ============== 诗词库管理 ==============
@@ -513,19 +567,7 @@ const App = {
   async exportPoems() {
     const poems = await this.getCurrentPoems();
     if (!poems.length) { this.toast('诗词库为空，无法导出', 'err'); return; }
-    const json = JSON.stringify(poems, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const ts = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    a.download = `poems_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    this.toast(`已导出 ${poems.length} 首诗词`, 'ok');
+    this.downloadJson(poems, 'poems', `已导出 ${poems.length} 首诗词`);
   },
 
   // 导入 JSON 文件，校验并替换当前诗词库
@@ -579,7 +621,7 @@ const App = {
   },
 
   // ============== 背景图导入导出 ==============
-  // 背景缓存在 chrome.storage.local（base64），导出为 JSON 后可拷到离线电脑导入，无需联网即可用
+  // 背景缓存为 IndexedDB Blob；导出为 dataURL JSON 后可拷到离线电脑导入
   initBgTransfer() {
     const exportBtn = document.getElementById('exportBgBtn');
     const importBtn = document.getElementById('importBgBtn');
@@ -595,29 +637,25 @@ const App = {
     });
   },
 
-  // 导出背景图缓存为 JSON 文件
+  // 导出背景图缓存为 JSON 文件（dataURL 数组，与旧版格式兼容）
   async exportBackgrounds() {
-    const stored = await Storage.getAll('bg_images');
-    const images = (stored.bg_images && Array.isArray(stored.bg_images)) ? stored.bg_images : [];
-    if (!images.length) { this.toast('暂无缓存背景图，联网使用几天后再导出', 'err'); return; }
+    let blobs = (await IDB.get('bg_blobs')) || [];
+    if (!Array.isArray(blobs) || !blobs.length) {
+      this.toast('暂无缓存背景图，联网使用几天后再导出', 'err');
+      return;
+    }
+    const images = [];
+    for (const b of blobs) {
+      try { images.push(await BlobUtil.blobToDataUrl(b)); } catch (e) { /* 跳过损坏项 */ }
+    }
+    if (!images.length) { this.toast('图片数据均已损坏，无法导出', 'err'); return; }
     const payload = {
       type: 'yijianshufang-backgrounds',
       version: 1,
       exportedAt: new Date().toISOString(),
       images
     };
-    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const ts = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    a.download = `backgrounds_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    this.toast(`已导出 ${images.length} 张背景图`, 'ok');
+    this.downloadJson(payload, 'backgrounds', `已导出 ${images.length} 张背景图`);
   },
 
   // 导入背景图 JSON 文件：逐张解码校验后替换缓存，并立即刷新显示
@@ -634,21 +672,24 @@ const App = {
         this.toast(`正在校验 ${candidates.length} 张图片...`);
         // 逐张实际解码，剔除损坏数据
         const results = await Promise.all(candidates.map(s => this.testImageData(s)));
-        const valid = candidates.filter((_, i) => results[i]);
-        if (!valid.length) { this.toast('图片数据均已损坏，无法导入', 'err'); return; }
-        const images = valid.slice(0, 10);
+        const validDataUrls = candidates.filter((_, i) => results[i]);
+        if (!validDataUrls.length) { this.toast('图片数据均已损坏，无法导入', 'err'); return; }
+        // 转 Blob 入库
+        const blobs = [];
+        for (const dataUrl of validDataUrls.slice(0, 10)) {
+          try { blobs.push(await BlobUtil.dataUrlToBlob(dataUrl)); } catch (e) { /* 跳过 */ }
+        }
+        if (!blobs.length) { this.toast('图片数据均已损坏，无法导入', 'err'); return; }
         // bg_last_fetch 置为今天，避免导入当天触发新下载把导入的图挤出去
+        await IDB.set('bg_blobs', blobs);
         await Storage.setAll({
-          bg_images: images,
           bg_last_fetch: new Date().toISOString().slice(0, 10)
         });
-        console.info('[背景] 已导入', images.length, '张，共',
-          (images.join('').length / 1024 / 1024).toFixed(1), 'MB');
         this.loadBackground();
-        const bad = candidates.length - valid.length;
-        let msg = `已导入 ${images.length} 张背景图`;
+        const bad = candidates.length - blobs.length;
+        let msg = `已导入 ${blobs.length} 张背景图`;
         if (bad > 0) msg += `（${bad} 张损坏已跳过）`;
-        if (valid.length > 10) msg += '（超出上限仅保留 10 张）';
+        if (validDataUrls.length > 10) msg += '（超出上限仅保留 10 张）';
         this.toast(msg, 'ok');
       } catch (err) {
         this.toast('导入失败：JSON 解析错误', 'err');
@@ -668,6 +709,23 @@ const App = {
     });
   },
 
+  // ============== 通用工具 ==============
+  downloadJson(payload, prefix, okMsg) {
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const ts = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    a.download = `${prefix}_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    this.toast(okMsg, 'ok');
+  },
+
   // ============== Toast ==============
   toastTimer: null,
   toast(msg, type = '') {
@@ -680,7 +738,7 @@ const App = {
     }, 2400);
   },
 
-  // ============== 上下文菜单 ==============
+  // ============== 右键菜单 ==============
   showContextMenu(x, y, items) {
     this.hideContextMenu();
     const menu = document.createElement('div');
@@ -696,7 +754,7 @@ const App = {
       } else {
         const item = document.createElement('div');
         item.className = 'ctx-item' + (it.danger ? ' danger' : '');
-        item.innerHTML = `<span style="width:14px;text-align:center;">${it.icon || ''}</span><span>${it.label}</span>`;
+        item.innerHTML = `<span style="width:14px;text-align:center;">${it.icon || ''}</span><span>${this.escapeHtml(it.label)}</span>`;
         item.addEventListener('click', (e) => {
           e.stopPropagation();
           this.hideContextMenu();
@@ -710,6 +768,12 @@ const App = {
   hideContextMenu() {
     const m = document.getElementById('ctxMenu');
     if (m) m.remove();
+  },
+
+  escapeHtml(s) {
+    if (!s) return '';
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 };
 

@@ -24,9 +24,10 @@ const SMART_CATEGORIES = [
       'react.dev', 'vuejs.org', 'angular.io', 'svelte.dev', 'nextjs.org', 'nuxt.com',
       'webpack.js.org', 'babeljs.io', 'eslint.org', 'prettier.io',
       'docker.com', 'kubernetes.io', 'terraform.io', 'ansible.com',
-      'csdn.net', 'cnblogs.com', 'oschina.net', 'gitee.com', 'coding.net',
-      'jenkins.io', 'travis-ci.org', 'circleci.com', 'gitlab.com',
-      'swagger.io', 'postman.com', 'apifox.cn', 'apipost.cn'
+      'csdn.net', 'cnblogs.com', 'oschina.net', 'coding.net',
+      'jenkins.io', 'travis-ci.org', 'circleci.com',
+      'swagger.io', 'postman.com', 'apifox.cn', 'apipost.cn',
+      'runoob.com', 'w3school.com.cn', 'w3schools.com', 'npmmirror.com', 'python.org', 'go.dev'
     ],
     titleKeywords: ['github', '代码', '开发', 'api', '文档', '教程', '编程', '前端', '后端', '全栈', '框架', '库', '工具', 'git', 'docker', 'k8s', '算法', 'leetcode', 'stackoverflow']
   },
@@ -59,11 +60,12 @@ const SMART_CATEGORIES = [
     domains: [
       'taobao.com', 'tmall.com', 'jd.com', 'pdd.com', 'amazon.com', 'ebay.com', 'aliexpress.com',
       'suning.com', 'gome.com.cn', 'dangdang.com', 'vip.com', 'xiaohongshu.com',
-      'meituan.com', 'ele.me', 'dianping.com', 'elmsec.com', 'waimai.meituan.com',
+      'meituan.com', 'ele.me', 'dianping.com',
       'tmall.hk', 'jd.hk', 'kaola.com', 'yangkeduo.com', 'vancl.com',
-      ' ikea.com', 'muji.com', 'uniqlo.com', 'zara.com', 'hm.com'
+      'ikea.com', 'muji.com', 'uniqlo.com', 'zara.com', 'hm.com',
+      'ctrip.com', 'qunar.com', '12306.cn', 'fliggy.com', 'tuniu.com', 'ly.com'
     ],
-    titleKeywords: ['淘宝', '京东', '天猫', '拼多多', '亚马逊', '外卖', '团购', '酒店', '机票', '购物', '秒杀', '优惠券']
+    titleKeywords: ['淘宝', '京东', '天猫', '拼多多', '亚马逊', '外卖', '团购', '酒店', '机票', '购物', '秒杀', '优惠券', '旅行', '火车票']
   },
   {
     key: 'news',
@@ -108,9 +110,10 @@ const SMART_CATEGORIES = [
     domains: [
       'mooc.', 'icourse163.org', 'xuetangx.com', 'cnmooc.org',
       'coursera.org', 'edx.org', 'udemy.com', 'khanacademy.org',
-      'bilibili.com/cheese', 'study.163.com', 'imooc.com', 'jikexueyuan.com',
+      'study.163.com', 'imooc.com', 'jikexueyuan.com',
       'zhihuishu.com', 'chaoxing.com', 'wisdomtree.me', 'unipus.cn',
-      'duolingo.com', 'shanbay.com', 'baike.baidu.com', 'wikipedia.org', 'wiki.'
+      'duolingo.com', 'shanbay.com', 'baike.baidu.com', 'wikipedia.org', 'wiki.',
+      'leetcode.cn', 'nowcoder.com', 'acwing.com'
     ],
     titleKeywords: ['课程', '学习', '教育', '培训', '考试', '题库', '英语', '单词', '百科', '知识', 'mooc', '公开课']
   },
@@ -153,17 +156,17 @@ const Classifier = {
   },
 
   // 判断域名是否匹配分类
+  // 两类模式：普通域名（github.com）精确或子域名匹配；前缀模式（news./mooc./stock.）仅匹配子域前缀
   domainMatch(domain, category) {
     return category.domains.some(d => {
       const pattern = d.trim().toLowerCase();
       if (!pattern) return false;
-      // 完整域名相等
-      if (domain === pattern) return true;
-      // 支持子域名匹配：e.g. github.com 匹配 www.github.com
-      if (domain.endsWith('.' + pattern)) return true;
-      // 支持子串匹配：e.g. news. 匹配 news.google.com，mooc. 匹配 mooc.xxx.edu
-      if (pattern.includes('.') && domain.includes(pattern)) return true;
-      return false;
+      if (pattern.endsWith('.')) {
+        // 前缀模式：news. 匹配 news.google.com，但不匹配 somenews.com
+        return domain.startsWith(pattern) || domain.includes('.' + pattern);
+      }
+      // 完整域名相等或子域名：github.com 匹配 www.github.com
+      return domain === pattern || domain.endsWith('.' + pattern);
     });
   },
 
@@ -178,11 +181,24 @@ const Classifier = {
     const domain = this.domainOf(bookmark.url);
     const title = (bookmark.title || '').toLowerCase();
 
-    // 1. 优先域名匹配
+    // 1. 优先域名匹配：多个分类都命中时，取最长匹配模式（更具体者胜出）
+    //    e.g. docs.qq.com 命中「效率工具」而非 qq.com 的「社交网络」
+    let bestCat = null, bestLen = -1;
     for (const cat of SMART_CATEGORIES) {
       if (cat.key === 'other') continue;
-      if (this.domainMatch(domain, cat)) return cat;
+      for (const d of cat.domains) {
+        const p = d.trim().toLowerCase();
+        if (!p || p.length <= bestLen) continue;
+        let matched;
+        if (p.endsWith('.')) {
+          matched = domain.startsWith(p) || domain.includes('.' + p);
+        } else {
+          matched = domain === p || domain.endsWith('.' + p);
+        }
+        if (matched) { bestCat = cat; bestLen = p.length; }
+      }
     }
+    if (bestCat) return bestCat;
 
     // 2. 其次标题关键词匹配
     for (const cat of SMART_CATEGORIES) {
