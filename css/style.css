@@ -424,7 +424,7 @@ body.search-focused .gradient-text {
   max-width: none;
   height: 100vh;
   height: 100dvh;
-  padding: 32px 24px;
+  padding: 32px 24px 96px;
   transform: none;
   cursor: default;
   pointer-events: none;
@@ -460,6 +460,30 @@ body.search-focused .gradient-text {
   color: #f7faf8;
   font-size: 19px;
   line-height: 2.05;
+}
+.quote-close { display: none; }
+.daily-quote.expanded .quote-close {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  width: 44px;
+  height: 44px;
+  transform: translateX(-50%);
+  border: 1px solid var(--ui-border);
+  border-radius: 50%;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  font: 25px/1 var(--font-main);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.daily-quote.expanded .quote-close:hover,
+.daily-quote.expanded .quote-close:focus-visible {
+  background: var(--control-bg-hover);
+  color: var(--control-ink);
 }
 /* 诗句展开时的点击遮罩 */
 .quote-backdrop {
@@ -1478,7 +1502,7 @@ body.ai-open .topbar {
   position: fixed;
   right: 22px;
   bottom: 16px;
-  z-index: 50;
+  z-index: 3250;
   margin-top: 0;
   display: flex;
   justify-content: flex-end;
@@ -1492,6 +1516,44 @@ body.ai-open .topbar {
 .footer-actions {
   display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
 }
+.footer-group { position: relative; }
+.footer-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  min-width: 174px;
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+  font: 13px var(--font-main);
+  letter-spacing: 0;
+}
+.footer-popover[hidden] { display: none; }
+.footer-group:first-child .footer-popover { left: 0; right: auto; }
+.footer-popover button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-row-hover);
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.footer-popover button:hover,
+.footer-popover button:focus-visible {
+  background: var(--control-bg-hover);
+  color: var(--control-ink);
+}
+.footer-popover button:disabled { opacity: .55; cursor: wait; }
 .poem-mgr-btn {
   background: transparent;
   border: none;

@@ -1,8 +1,10 @@
 // 主应用入口
 const App = {
   _bgObjUrl: null, // 当前背景的 objectURL（用于释放内存）
+  backgroundRefreshRequest: '2026-12-09-new-ten',
 
-  init() {
+  async init() {
+    await this.bootstrapOfflinePack();
     this.heroTitle();
     this.greeting();
     this.dailyQuote();
@@ -12,6 +14,7 @@ const App = {
     Search.init();
     AISearch.init();
     Bookmarks.init();
+    if (typeof WestiePet !== 'undefined') WestiePet.init();
 
     // 全局点击关闭右键菜单与下拉
     document.addEventListener('click', () => this.hideContextMenu());
@@ -24,12 +27,14 @@ const App = {
       }
     });
 
+    this.initFooterMenus();
     // 性能模式（关闭全屏模糊 / 毛玻璃 / 粒子，输入法更跟手）
     this.initPerfMode();
     // 诗词库管理
     this.initPoemManager();
     // 背景图导入导出
     this.initBgTransfer();
+    this.initOfflinePackTransfer();
     // 启动时清理一次只有名句没有全文的记录
     this.cleanupUserPoems();
 
@@ -62,9 +67,11 @@ const App = {
     if (!Array.isArray(blobs)) blobs = [];
 
     let lastFetch = '';
+    let refreshApplied = '';
     try {
-      const stored = await Storage.getAll(['bg_last_fetch']);
+      const stored = await Storage.getAll(['bg_last_fetch', 'bg_refresh_applied']);
       lastFetch = stored.bg_last_fetch || '';
+      refreshApplied = stored.bg_refresh_applied || '';
     } catch (e) { /* 忽略：仅影响每日下载节奏 */ }
     const today = this.backgroundDateKey();
 
@@ -72,7 +79,15 @@ const App = {
       // 有缓存：先显示，绝不让网络请求阻塞背景（离线时下载最长挂 30s）
       this.showRandomBackground(blobs, el);
       // 今日首次 → 后台下载整组新图，全部成功后一次替换旧缓存。
-      if (lastFetch !== today && navigator.onLine) {
+      if (refreshApplied !== this.backgroundRefreshRequest && navigator.onLine) {
+        this.updateBackgrounds(blobs, today).then(async ok => {
+          if (!ok) return;
+          await Storage.setAll({ bg_refresh_applied: this.backgroundRefreshRequest });
+          const fresh = (await IDB.get('bg_blobs')) || [];
+          this.showRandomBackground(fresh, el);
+          this.toast('已自动更换 10 张背景，可导出离线包', 'ok');
+        }).catch(e => console.warn('[背景] 一次性更换失败:', e));
+      } else if (lastFetch !== today && navigator.onLine) {
         this.updateBackgrounds(blobs, today);
       } else if (lastFetch === today && blobs.length < 10 && navigator.onLine) {
         this.supplementBackgrounds(blobs, today);
@@ -213,32 +228,41 @@ const App = {
       ? 'light' : 'dark';
   },
 
-  // 后台按三张一批获取 10 张；有一张失败就保留旧缓存，下次打开重试。
+  // 按三张一批获取 10 张；有一张失败就保留旧缓存。
   async updateBackgrounds(_blobs, today) {
-    try {
-      const fresh = [];
-      const seedBase = `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
-      for (let start = 0; start < 10; start += 3) {
-        const batch = await Promise.all(
-          Array.from({ length: Math.min(3, 10 - start) }, (_, i) =>
-            this.fetchOneBackground(`${seedBase}-${start + i}`))
-        );
-        if (batch.some(blob => !blob)) return;
-        fresh.push(...batch);
+    if (this._bgUpdatePromise) return this._bgUpdatePromise;
+    this._bgUpdatePromise = (async () => {
+      try {
+        const fresh = [];
+        const seedBase = `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+        for (let start = 0; start < 10; start += 3) {
+          const batch = await Promise.all(
+            Array.from({ length: Math.min(3, 10 - start) }, (_, i) =>
+              this.fetchOneBackground(`${seedBase}-${start + i}`))
+          );
+          if (batch.some(blob => !blob)) return false;
+          fresh.push(...batch);
+        }
+        await IDB.set('bg_blobs', fresh);
+        await Storage.setAll({ bg_last_fetch: today });
+        return true;
+      } catch (e) {
+        console.warn('[背景] 后台更新失败:', e);
+        return false;
       }
-      await IDB.set('bg_blobs', fresh);
-      await Storage.setAll({ bg_last_fetch: today });
-    } catch (e) {
-      console.warn('[背景] 后台更新失败:', e);
-    }
+    })();
+    try { return await this._bgUpdatePromise; }
+    finally { this._bgUpdatePromise = null; }
   },
 
   // 后台补充图片到 10 张（不阻塞显示）
   async supplementBackgrounds(blobs, today) {
     while (blobs.length < 10) {
+      if (this._bgUpdatePromise) break;
       try {
         const blob = await this.fetchOneBackground();
         if (!blob) break;
+        if (this._bgUpdatePromise) break;
         blobs.push(blob);
         await IDB.set('bg_blobs', blobs);
         if (blobs.length === 10) await Storage.setAll({ bg_last_fetch: today });
@@ -598,6 +622,7 @@ const App = {
   initQuoteToggle() {
     const root = document.getElementById('dailyQuote');
     const backdrop = document.getElementById('quoteBackdrop');
+    const closeBtn = document.getElementById('quoteCloseBtn');
     if (!root) return;
     // 点击诗句：展开（仅在未展开时）
     root.addEventListener('click', (e) => {
@@ -613,6 +638,10 @@ const App = {
         root.classList.remove('expanded');
       });
     }
+    closeBtn?.addEventListener('click', e => {
+      e.stopPropagation();
+      root.classList.remove('expanded');
+    });
     // ESC 收起
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && root.classList.contains('expanded')) {
@@ -641,6 +670,36 @@ const App = {
     }
     return lines.join('');
   },
+  // ============== 页脚分类菜单 ==============
+  initFooterMenus() {
+    const groups = [...document.querySelectorAll('.footer-group')];
+    this.closeFooterMenus = () => {
+      for (const group of groups) {
+        group.querySelector('.footer-popover').hidden = true;
+        group.querySelector('.footer-menu-trigger').setAttribute('aria-expanded', 'false');
+      }
+    };
+    for (const group of groups) {
+      const trigger = group.querySelector('.footer-menu-trigger');
+      const menu = group.querySelector('.footer-popover');
+      trigger.addEventListener('click', e => {
+        e.stopPropagation();
+        const opening = menu.hidden;
+        this.closeFooterMenus();
+        menu.hidden = !opening;
+        trigger.setAttribute('aria-expanded', String(opening));
+      });
+      menu.addEventListener('click', e => {
+        e.stopPropagation();
+        if (e.target.closest('button')) this.closeFooterMenus();
+      });
+    }
+    document.addEventListener('click', () => this.closeFooterMenus());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') this.closeFooterMenus();
+    });
+  },
+
   // ============== 性能模式 ==============
   // 页脚按钮开关；状态存 settings.perf_mode，跨会话保留
   async initPerfMode() {
@@ -654,7 +713,7 @@ const App = {
     const apply = () => {
       document.body.classList.toggle('perf-mode', on);
       btn.classList.toggle('on', on);
-      btn.textContent = on ? '性能模式：开' : '性能模式';
+      btn.textContent = on ? '性能：开' : '性能：关';
     };
     apply();
 
@@ -761,11 +820,13 @@ const App = {
   // ============== 背景图导入导出 ==============
   // 背景缓存为 IndexedDB Blob；导出为 dataURL JSON 后可拷到离线电脑导入
   initBgTransfer() {
+    const refreshBtn = document.getElementById('refreshBgBtn');
     const exportBtn = document.getElementById('exportBgBtn');
     const importBtn = document.getElementById('importBgBtn');
     const fileInput = document.getElementById('bgFileInput');
     if (!exportBtn || !importBtn || !fileInput) return;
 
+    refreshBtn?.addEventListener('click', () => this.refreshBackgrounds(refreshBtn));
     exportBtn.addEventListener('click', () => this.exportBackgrounds());
     importBtn.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', (e) => {
@@ -773,6 +834,24 @@ const App = {
       if (f) this.importBackgrounds(f);
       fileInput.value = '';
     });
+  },
+
+  async refreshBackgrounds(button) {
+    if (!navigator.onLine) { this.toast('当前离线，无法获取新背景', 'err'); return; }
+    button.disabled = true;
+    this.toast('正在获取 10 张新背景，请稍候');
+    try {
+      const ok = await this.updateBackgrounds(null, this.backgroundDateKey());
+      if (!ok) { this.toast('获取未全部成功，已保留原来的背景', 'err'); return; }
+      await Storage.setAll({ bg_refresh_applied: this.backgroundRefreshRequest });
+      const blobs = (await IDB.get('bg_blobs')) || [];
+      this.showRandomBackground(blobs, document.getElementById('bgImage'));
+      this.toast('已更换 10 张背景；导出离线包可带走', 'ok');
+    } catch (e) {
+      this.toast('更换失败，已保留原来的背景', 'err');
+    } finally {
+      button.disabled = false;
+    }
   },
 
   // 导出背景图缓存为 JSON 文件（dataURL 数组，与旧版格式兼容）
@@ -821,7 +900,8 @@ const App = {
         // bg_last_fetch 置为今天，避免导入当天触发新下载把导入的图挤出去
         await IDB.set('bg_blobs', blobs);
         await Storage.setAll({
-          bg_last_fetch: this.backgroundDateKey()
+          bg_last_fetch: this.backgroundDateKey(),
+          bg_refresh_applied: this.backgroundRefreshRequest
         });
         this.loadBackground();
         const bad = candidates.length - blobs.length;
@@ -847,8 +927,140 @@ const App = {
     });
   },
 
+  // 离线包放在 newtab.html 同级目录；首次安装时只补齐空白缓存。
+  async bootstrapOfflinePack() {
+    let hasBackgrounds = false;
+    try {
+      const blobs = await IDB.get('bg_blobs');
+      hasBackgrounds = Array.isArray(blobs) && blobs.length > 0;
+    } catch (e) { /* IndexedDB 不可用时继续尝试短句 */ }
+    if (hasBackgrounds && this.getHeroTitlePool().length) return;
+    try {
+      const response = await fetch('offline-pack.json', { cache: 'no-store' });
+      if (!response.ok) return;
+      await this.applyOfflinePack(await response.json(), { replace: false, validateImages: false });
+    } catch (e) {
+      console.warn('[离线包] 自动读取失败:', e);
+    }
+  },
+
+  initOfflinePackTransfer() {
+    const exportBtn = document.getElementById('exportOfflinePackBtn');
+    const importBtn = document.getElementById('importOfflinePackBtn');
+    const fileInput = document.getElementById('offlinePackFileInput');
+    if (!exportBtn || !importBtn || !fileInput) return;
+    exportBtn.addEventListener('click', () => this.exportOfflinePack());
+    importBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (file) await this.importOfflinePack(file);
+    });
+  },
+
+  async exportOfflinePack() {
+    let blobs = [];
+    try { blobs = (await IDB.get('bg_blobs')) || []; } catch (e) { /* 无背景缓存 */ }
+    const images = [];
+    for (const blob of Array.isArray(blobs) ? blobs.slice(0, 10) : []) {
+      try {
+        const url = await BlobUtil.blobToDataUrl(blob);
+        if (this.isOfflineImage(url)) images.push(url);
+      } catch (e) { /* 跳过损坏图片 */ }
+    }
+    const pool = this.getHeroTitlePool();
+    const shown = document.querySelector('.hero-title .gradient-text')?.textContent;
+    const current = pool.find(item => this.cleanHeroTitle(item.hitokoto) === shown);
+    const heroQuotes = current ? [current, ...pool.filter(item => item !== current)] : pool;
+    if (!images.length && !heroQuotes.length) {
+      this.toast('暂无已获取的背景和在线短句，先联网打开页面', 'err');
+      return;
+    }
+    const payload = {
+      type: 'yijianshufang-offline-pack', version: 1,
+      exportedAt: new Date().toISOString(), images,
+      heroQuotes: heroQuotes.map(item => this.cleanOfflineQuote(item))
+    };
+    this.downloadJson(payload, 'offline-pack',
+      `已导出 ${images.length} 张背景、${heroQuotes.length} 条短句；将文件放到扩展文件夹`,
+      'offline-pack.json');
+  },
+
+  async importOfflinePack(file) {
+    try {
+      const result = await this.applyOfflinePack(JSON.parse(await file.text()),
+        { replace: true, validateImages: true });
+      if (!result.images && !result.heroQuotes) {
+        this.toast('离线包内没有可用的背景或短句', 'err');
+        return;
+      }
+      if (result.images) this.loadBackground();
+      if (result.heroQuotes) this.heroTitle();
+      this.toast(`已导入 ${result.images} 张背景、${result.heroQuotes} 条短句`, 'ok');
+    } catch (e) {
+      this.toast('导入失败：离线包格式错误', 'err');
+    }
+  },
+
+  isOfflineImage(value) {
+    return typeof value === 'string' &&
+      /^data:image\/(?:jpeg|png|webp|avif);base64,/i.test(value);
+  },
+
+  cleanOfflineQuote(item) {
+    return {
+      hitokoto: this.cleanHeroTitle(item?.hitokoto),
+      from: typeof item?.from === 'string' ? item.from.slice(0, 100) : '',
+      from_who: typeof item?.from_who === 'string' ? item.from_who.slice(0, 100) : '',
+      uuid: typeof item?.uuid === 'string' && /^[0-9a-f-]{36}$/i.test(item.uuid) ? item.uuid : ''
+    };
+  },
+
+  async applyOfflinePack(data, { replace, validateImages }) {
+    if (data?.type !== 'yijianshufang-offline-pack' || data.version !== 1 ||
+        !Array.isArray(data.images) || !Array.isArray(data.heroQuotes)) {
+      throw new Error('Invalid offline pack');
+    }
+    const result = { images: 0, heroQuotes: 0 };
+    const candidates = data.images.filter(value => this.isOfflineImage(value)).slice(0, 10);
+    let existing = [];
+    try { existing = (await IDB.get('bg_blobs')) || []; } catch (e) { /* 导入时再报告失败 */ }
+    if (candidates.length && (replace || !Array.isArray(existing) || !existing.length)) {
+      const valid = validateImages
+        ? (await Promise.all(candidates.map(value => this.testImageData(value)))) : candidates.map(() => true);
+      const blobs = [];
+      for (let i = 0; i < candidates.length; i++) {
+        if (!valid[i]) continue;
+        try { blobs.push(await BlobUtil.dataUrlToBlob(candidates[i])); } catch (e) { /* 跳过损坏图片 */ }
+      }
+      if (blobs.length) {
+        await IDB.set('bg_blobs', blobs);
+        await Storage.setAll({
+          bg_last_fetch: this.backgroundDateKey(),
+          bg_refresh_applied: this.backgroundRefreshRequest
+        });
+        result.images = blobs.length;
+      }
+    }
+    const seen = new Set();
+    const quotes = data.heroQuotes.map(item => this.cleanOfflineQuote(item)).filter(item => {
+      if (!this.isHeroTitleUsable(item.hitokoto) || seen.has(item.hitokoto)) return false;
+      seen.add(item.hitokoto);
+      return true;
+    }).slice(0, 8);
+    if (quotes.length && (replace || !this.getHeroTitlePool().length)) {
+      try {
+        localStorage.setItem('hero_quote_pool', JSON.stringify(quotes));
+        localStorage.removeItem('hero_quote_cache');
+        localStorage.removeItem('hero_quote_last_shown');
+        result.heroQuotes = quotes.length;
+      } catch (e) { /* 本地存储不可用 */ }
+    }
+    return result;
+  },
+
   // ============== 通用工具 ==============
-  downloadJson(payload, prefix, okMsg) {
+  downloadJson(payload, prefix, okMsg, exactName = '') {
     const json = JSON.stringify(payload, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -856,11 +1068,11 @@ const App = {
     a.href = url;
     const ts = new Date();
     const pad = n => String(n).padStart(2, '0');
-    a.download = `${prefix}_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}.json`;
+    a.download = exactName || `${prefix}_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
     this.toast(okMsg, 'ok');
   },
 

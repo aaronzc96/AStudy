@@ -1,0 +1,210 @@
+/* 宠物高于普通控件，编辑弹窗、书签抽屉和诗词展开时暂时隐藏。 */
+.westie-pet {
+  --westie-x: 24px;
+  --westie-lift: 0px;
+  --westie-tilt: 0deg;
+  position: fixed;
+  left: 0;
+  bottom: 16px;
+  width: 144px;
+  height: 144px;
+  z-index: 3200;
+  transform: translate3d(var(--westie-x), calc(0px - var(--westie-lift)), 0)
+    rotate(var(--westie-tilt));
+  transform-origin: 50% 88%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  outline: none;
+}
+.westie-pet:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+  border-radius: 18px;
+}
+.westie-pet.is-dragging { cursor: grabbing; }
+.westie-pet.is-settling { transition: transform .28s ease-out; }
+body:has(.search-box:focus-within, .history-popover.show, .engine-popover.show,
+  .bm-search-wrap:focus-within, .bm-suggest.show, .ai-circle.open,
+  .bookmark-panel.open, .daily-quote.expanded, .footer-popover:not([hidden]),
+  .modal-mask[style*="display: grid"]) .westie-pet {
+  visibility: hidden;
+  pointer-events: none;
+}
+.westie-body,
+.westie-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.westie-sprite {
+  --westie-row: 0%;
+  background-repeat: no-repeat;
+  background-size: 400% 400%;
+  background-position: 0 var(--westie-row);
+  animation: westie-frames 1.2s steps(4) infinite;
+  pointer-events: none;
+}
+.westie-pet[data-facing="right"] .westie-sprite { transform: scaleX(-1); }
+.westie-pet[data-state="walk"] .westie-sprite {
+  --westie-row: 33.333333%;
+  animation-duration: .6s;
+}
+.westie-pet[data-state="happy"] .westie-sprite {
+  --westie-row: 66.666667%;
+  animation-duration: .5s;
+}
+.westie-pet[data-state="play"] .westie-sprite,
+.westie-pet[data-state="stretch"] .westie-sprite,
+.westie-pet[data-state="curious"] .westie-sprite,
+.westie-pet[data-state="run"] .westie-sprite {
+  --westie-row: 0%;
+  background-size: 400% 100%;
+}
+.westie-pet[data-state="play"] .westie-sprite {
+  animation-duration: .8s;
+}
+.westie-pet[data-state="stretch"] .westie-sprite {
+  animation-name: westie-stretch-frames;
+  animation-duration: 1.2s;
+}
+.westie-pet[data-state="curious"] .westie-sprite { animation-duration: 1.4s; }
+.westie-pet[data-state="run"] .westie-sprite { animation-duration: .45s; }
+.westie-pet[data-state="sleep"] .westie-sprite {
+  --westie-row: 100%;
+  animation-duration: 1.6s;
+}
+.westie-pet[data-state="held"] .westie-sprite,
+.westie-pet[data-state="eat"] .westie-sprite {
+  background-size: 400% 200%;
+}
+.westie-pet[data-state="held"] .westie-sprite {
+  --westie-row: 0%;
+  animation-duration: .8s;
+}
+.westie-pet[data-state="eat"] .westie-sprite {
+  --westie-row: 100%;
+  animation-duration: .7s;
+}
+@keyframes westie-frames {
+  from { background-position-x: 0%; }
+  to { background-position-x: 133.333333%; }
+}
+/* 醒来时从第一帧开始，与睡觉的最后一帧无缝衔接。 */
+@keyframes westie-stretch-frames {
+  from { background-position-x: 0%; }
+  to { background-position-x: 133.333333%; }
+}
+.westie-pet.is-landing .westie-body {
+  animation: westie-land .42s ease-out both;
+}
+@keyframes westie-land {
+  0% { transform: scale(1.1, .8); }
+  44% { transform: scale(.94, 1.08); }
+  100% { transform: scale(1); }
+}
+.westie-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 8px);
+  z-index: 1;
+  pointer-events: none;
+  font: 600 24px var(--font-main);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  animation: westie-bubble-rise 1.4s ease-out forwards;
+}
+.westie-bubble.heart { color: #ff91bc; }
+.westie-bubble.sleep { color: #e4e8ff; font-size: 16px; }
+.westie-bubble.sparkle { color: #ffd48a; font-size: 16px; }
+@keyframes westie-bubble-rise {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(.7); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(1.12); }
+}
+.westie-menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3300;
+  width: min(240px, calc(100vw - 24px));
+  max-height: min(85vh, 560px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+  font: 13px var(--font-main);
+}
+.westie-menu[hidden] { display: none; }
+.westie-menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.westie-menu-heading span { color: var(--ui-accent); font-weight: 700; }
+.westie-menu-status { color: var(--ui-muted); margin: 3px 0 10px; }
+.westie-name-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.westie-name-row input {
+  min-width: 0; flex: 1; height: 34px; padding: 6px 9px;
+  border: 1px solid var(--ui-border); border-radius: 9px;
+  background: var(--ui-row-hover); color: var(--ui-ink); font: inherit;
+}
+.westie-name-row button,
+.westie-outfits button {
+  padding: 6px 9px; border: 1px solid var(--ui-border); border-radius: 9px;
+  background: var(--ui-row-hover); color: var(--ui-ink); font: inherit; cursor: pointer;
+}
+.westie-name-row button:hover,
+.westie-outfits button:hover { background: var(--control-bg-hover); color: var(--control-ink); }
+.westie-outfit-title { margin: 12px 0 7px; color: var(--ui-muted); }
+.westie-outfits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.westie-outfits button.active { border-color: var(--ui-accent); color: var(--ui-accent); }
+.westie-stat { display: flex; justify-content: space-between; margin: 8px 0 4px; }
+.westie-stat-track {
+  height: 5px;
+  border-radius: 5px;
+  background: var(--ui-row-hover);
+  overflow: hidden;
+}
+.westie-stat-track span {
+  display: block;
+  height: 100%;
+  width: 70%;
+  border-radius: inherit;
+  background: var(--ui-accent);
+}
+.westie-stat-track #westieMood { background: #e9a6ba; }
+.westie-stat-track #westieBond { background: #e9bb75; }
+.westie-menu-hint { color: var(--ui-muted); font-size: 12px; margin: 10px 0 12px; }
+.westie-care-tip { color: var(--ui-muted); font-size: 11px; line-height: 1.4; margin-bottom: 10px; }
+.westie-menu-actions { display: grid; gap: 6px; }
+.westie-motion-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.westie-motion-actions #westieReset { grid-column: 1 / -1; }
+.westie-menu-actions button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-row-hover);
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.westie-menu-actions button:hover { background: var(--control-bg-hover); color: var(--control-ink); }
+.westie-menu-actions button[hidden] { display: none; }
+body:has(.search-box:focus-within, .history-popover.show, .engine-popover.show,
+  .bm-search-wrap:focus-within, .bm-suggest.show, .ai-circle.open,
+  .modal-mask[style*="display: grid"], .bookmark-panel.open, .daily-quote.expanded,
+  .footer-popover:not([hidden])) .westie-menu {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .westie-pet.is-settling { transition: none; }
+  .westie-sprite,
+  .westie-pet.is-landing .westie-body,
+  .westie-bubble { animation: none !important; }
+}
+@media (max-width: 600px) {
+  .westie-pet { width: 120px; height: 120px; }
+}
