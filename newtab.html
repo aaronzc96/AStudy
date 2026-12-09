@@ -67,7 +67,7 @@
     <!-- Hero 区域 -->
     <section class="hero">
       <h1 class="hero-title">
-        <span class="gradient-text">今日，愿你有光</span>
+        <a class="gradient-text" target="_blank" rel="noopener noreferrer"></a>
       </h1>
       <p class="hero-sub" id="greeting"></p>
 
@@ -182,10 +182,25 @@
           <span>URL</span>
           <input type="text" id="editUrl" />
         </label>
-        <label class="form-label">
-          <span>所属分类</span>
-          <select id="editFolder"></select>
-        </label>
+        <div class="edit-choice-grid">
+          <section class="edit-choice-panel" aria-label="书签文件夹">
+            <div class="edit-choice-head">
+              <span>书签文件夹</span>
+              <button type="button" class="edit-choice-add" id="editAddFolder">＋ 新建</button>
+            </div>
+            <div class="edit-choice-list" id="editFolderChoices" role="radiogroup" aria-label="书签文件夹"></div>
+            <div class="edit-new-folder" id="editNewFolder" hidden>
+              <input id="editNewFolderName" type="text" placeholder="文件夹名称" aria-label="新文件夹名称" />
+              <button type="button" id="editNewFolderConfirm">添加</button>
+            </div>
+          </section>
+          <section class="edit-choice-panel" aria-label="智能分类">
+            <div class="edit-choice-head"><span>智能分类</span></div>
+            <div class="edit-choice-list" id="editSmartChoices" role="radiogroup" aria-label="智能分类"></div>
+          </section>
+        </div>
+        <input type="hidden" id="editFolder" />
+        <input type="hidden" id="editSmartCategory" />
       </div>
       <div class="modal-foot">
         <button class="action-btn ghost" id="cancelEdit">取消</button>
@@ -206,6 +221,7 @@
   <script src="js/bookmarks.js"></script>
   <script src="js/search.js"></script>
   <script src="js/ai-search.js"></script>
+  <script src="js/hero-font-coverage.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

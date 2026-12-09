@@ -28,9 +28,42 @@
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-border-hi: rgba(125, 185, 168, 0.5);
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* 从壁纸提取的色相由 app.js 写入；所有搜索与顶栏控件共用。 */
+  --ui-hue: 160deg;
+  --ui-control-dark: hsl(var(--ui-hue) 20% 38% / 0.94);
+  --ui-control-dark-hover: hsl(var(--ui-hue) 20% 40% / 0.97);
+  --ui-control-light: hsl(var(--ui-hue) 20% 90% / 0.86);
+  --ui-control-light-hover: hsl(var(--ui-hue) 20% 94% / 0.94);
+  --ui-menu-dark: hsl(var(--ui-hue) 20% 38% / 0.98);
+  --ui-menu-light: hsl(var(--ui-hue) 20% 94% / 0.97);
+  --control-bg: var(--ui-control-dark);
+  --control-bg-hover: var(--ui-control-dark-hover);
+  --control-ink: #f5faf8;
+  --control-hint: rgba(245, 250, 248, 0.7);
+  --ui-surface: var(--ui-menu-dark);
+  --ui-ink: #f5faf8;
+  --ui-muted: #d4e1db;
+  --ui-subtle: #bdccc4;
+  --ui-accent: hsl(var(--ui-hue) 55% 82%);
+  --ui-border: rgba(255, 255, 255, 0.2);
+  --ui-row-hover: rgba(255, 255, 255, 0.12);
   --font-main: "PingFang SC", "Heiti SC", "STHeiti", "Microsoft YaHei", "SimHei", "黑体", sans-serif;
   --font-serif: "PingFang SC", "Heiti SC", "STHeiti", "Microsoft YaHei", "SimHei", "黑体", sans-serif;
   --font-brush: "ZCOOL XiaoWei", "STKaiti", "KaiTi", "PingFang SC", sans-serif;
+}
+
+[data-ui-tone="light"] {
+  --control-bg: var(--ui-control-light);
+  --control-bg-hover: var(--ui-control-light-hover);
+  --control-ink: #1b3028;
+  --control-hint: rgba(27, 48, 40, 0.68);
+  --ui-surface: var(--ui-menu-light);
+  --ui-ink: #1b3028;
+  --ui-muted: #4a6255;
+  --ui-subtle: #62776a;
+  --ui-accent: hsl(var(--ui-hue) 48% 30%);
+  --ui-border: rgba(27, 48, 40, 0.17);
+  --ui-row-hover: rgba(27, 48, 40, 0.09);
 }
 
 /* ========== 背景亮度自适应主题（分区域独立切换） ========== */
@@ -75,7 +108,7 @@
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.4);
 }
 [data-bg-mid="light"] .gradient-text {
-  background: linear-gradient(90deg, #1a5a4a 0%, #2d6b5a 50%, #1a4a5a 100%);
+  background: linear-gradient(90deg, hsl(var(--ui-hue) 42% 22%), hsl(var(--ui-hue) 48% 30%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -105,44 +138,6 @@
   color: #f2f5f3;
 }
 
-/* ========== 通用：下拉面板、书签建议（跟随全局 data-bg） ========== */
-[data-bg="light"] .engine-popover,
-[data-bg="light"] .ai-circle .cs-options {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(45, 107, 90, 0.2);
-}
-[data-bg="light"] .engine-popover-item,
-[data-bg="light"] .ai-circle .cs-option {
-  color: #3a3a3a;
-}
-[data-bg="light"] .engine-popover-item:hover,
-[data-bg="light"] .ai-circle .cs-option:hover {
-  background: rgba(45, 107, 90, 0.12);
-  color: #1a1a1a;
-}
-[data-bg="light"] .engine-popover-item.active {
-  background: linear-gradient(135deg, rgba(45, 107, 90, 0.2), rgba(58, 107, 80, 0.15));
-  color: #1a1a1a;
-}
-[data-bg="light"] .bm-suggest {
-  background: rgba(255, 255, 255, 0.9);
-  border-color: rgba(0, 0, 0, 0.1);
-}
-[data-bg="light"] .bm-suggest-head,
-[data-bg="light"] .bm-suggest-foot {
-  color: #5a5a5a;
-}
-[data-bg="light"] .bm-suggest-item {
-  color: #2a2a2a;
-}
-[data-bg="light"] .bm-suggest-item:hover,
-[data-bg="light"] .bm-suggest-item.active {
-  background: rgba(45, 107, 90, 0.1);
-}
-[data-bg="light"] .bm-suggest-item .bs-url,
-[data-bg="light"] .bm-suggest-item .bs-folder {
-  color: #6a6a6a;
-}
 /* 搜索框聚焦时的暗色遮罩：亮色背景下改为白色 */
 [data-bg="light"] body::before {
   background: rgba(255, 255, 255, 0.2);
@@ -368,18 +363,21 @@ body.search-focused .gradient-text {
 .hero-title {
   font-size: 34px;
   font-weight: 400;
+  min-height: 1.3em;
   margin-bottom: 8px;
   letter-spacing: 2px;
   font-family: var(--font-brush);
 }
 .gradient-text {
-  background: linear-gradient(90deg, #7db9a8 0%, #8fb8a0 50%, #8aa8b8 100%);
+  background: linear-gradient(90deg, hsl(var(--ui-hue) 38% 86%), hsl(var(--ui-hue) 45% 74%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  text-decoration: none;
   background-size: 200% auto;
   animation: none;
 }
+.gradient-text[href] { cursor: pointer; }
 @keyframes shine {
   0% { background-position: 0% center; }
   100% { background-position: 200% center; }
@@ -404,7 +402,7 @@ body.search-focused .gradient-text {
   padding: 12px 18px;
   color: #f2f5f3;
   font-size: 17px;
-  font-family: var(--font-main);
+  font-family: var(--font-brush);
   line-height: 1.8;
   letter-spacing: 1px;
   cursor: pointer;
@@ -494,7 +492,7 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
   flex-wrap: wrap;
 }
 .quote-text {
-  font-family: var(--font-main);
+  font-family: var(--font-brush);
 }
 .quote-detail {
   display: none;
@@ -520,19 +518,19 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
   font-size: 15px;
   color: var(--text);
   margin-bottom: 2px;
-  font-family: var(--font-main);
+  font-family: var(--font-brush);
 }
 .quote-author {
   font-size: 14px;
   color: var(--text-3);
   margin-bottom: 8px;
-  font-family: var(--font-main);
+  font-family: var(--font-brush);
 }
 .quote-full {
   font-size: 15px;
   color: var(--text-2);
   line-height: 1.9;
-  font-family: var(--font-main);
+  font-family: var(--font-brush);
 }
 .quote-full .poem-line {
   display: block;
@@ -556,12 +554,12 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
   flex: 1;
   min-width: 0;
 }
-/* 两处搜索框使用同一层级的平面半透明底色。 */
+/* 搜索框与顶栏控件共用从壁纸提取的色相。 */
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(18, 24, 22, 0.42);
+  background: var(--control-bg);
   border: 0;
   border-radius: 999px;
   padding: 0 24px;
@@ -571,10 +569,10 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
   transition: background .18s ease;
 }
 .search-box:hover {
-  background: rgba(18, 24, 22, 0.58);
+  background: var(--control-bg-hover);
 }
 .search-box:focus-within {
-  background: rgba(18, 24, 22, 0.58);
+  background: var(--control-bg-hover);
 }
 @keyframes borderFlow {
   0% { background-position: 0% 50%; }
@@ -651,7 +649,7 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
   top: calc(100% + 10px);
   left: 0;
   min-width: 180px;
-  background: rgba(18, 22, 22, 0.85);
+  background: var(--ui-surface);
   border: 1px solid rgba(125, 185, 168, 0.2);
   border-radius: 16px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
@@ -739,7 +737,7 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
   top: calc(100% + 10px);
   left: 0;
   right: 0;
-  background: rgba(18, 24, 22, 0.9);
+  background: var(--ui-surface);
   border: 1px solid transparent;
   border-radius: 16px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
@@ -758,19 +756,19 @@ body:has(.daily-quote.expanded) .bg-blur-layer {
 }
 
 body.search-focused .search-box input {
-  color: #d7e8e1 !important;
-  caret-color: #d7e8e1;
+  color: var(--control-ink) !important;
+  caret-color: var(--control-ink);
 }
 body.search-focused .search-box input::placeholder {
-  color: rgba(215, 232, 225, 0.55) !important;
+  color: var(--control-hint) !important;
 }
 body.search-focused .search-box,
 body.search-focused .search-box:focus-within,
 body.search-focused .history-popover {
-  background: rgba(18, 24, 22, 0.58);
+  background: var(--control-bg-hover);
 }
 body.search-focused .history-popover {
-  background: rgba(18, 24, 22, 0.88);
+  background: var(--ui-surface);
 }
 .history-popover.show {
   opacity: 1;
@@ -973,7 +971,7 @@ body.search-focused .history-popover {
   left: auto;
   right: 0;
   min-width: 160px;
-  background: rgba(18, 22, 22, 0.98);
+  background: var(--ui-surface);
   border: 1px solid rgba(125, 185, 168, 0.2);
   border-radius: 16px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
@@ -1046,12 +1044,12 @@ body.ai-open .topbar {
   background: transparent;
   border: none;
   outline: none;
-  color: #e8eeeb;
+  color: var(--control-ink);
   font-size: 18px;
   font-family: inherit;
   height: 100%;
 }
-.search-box input::placeholder { color: rgba(232, 238, 235, 0.58); }
+.search-box input::placeholder { color: var(--control-hint); }
 
 /* ========== 书签区 ========== */
 .bookmarks-section {
@@ -1142,12 +1140,12 @@ body.ai-open .topbar {
   box-shadow: 0 3px 10px rgba(125, 185, 168, 0.3);
 }
 
-/* 书签搜索框：与主搜索框保持相同的底色和交互。 */
+/* 书签搜索框与主搜索框共用配色。 */
 .bm-search-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(18, 24, 22, 0.42);
+  background: var(--control-bg);
   border: 0;
   border-radius: 999px;
   padding: 0 14px;
@@ -1158,10 +1156,10 @@ body.ai-open .topbar {
   z-index: 50;
 }
 .bm-search-wrap:hover {
-  background: rgba(18, 24, 22, 0.58);
+  background: var(--control-bg-hover);
 }
 .bm-search-wrap:focus-within {
-  background: rgba(18, 24, 22, 0.58);
+  background: var(--control-bg-hover);
   width: 220px;
 }
 .bm-search-icon {
@@ -1188,9 +1186,9 @@ body.ai-open .topbar {
 .bm-search-clear {
   width: 20px; height: 20px;
   display: grid; place-items: center;
-  background: rgba(200, 190, 180, 0.2);
+  background: var(--ui-row-hover);
   border-radius: 50%;
-  color: var(--text-2);
+  color: var(--control-ink);
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
@@ -1199,8 +1197,8 @@ body.ai-open .topbar {
   transition: all .2s ease;
 }
 .bm-search-clear:hover {
-  background: rgba(200, 190, 180, 0.4);
-  color: var(--text);
+  background: var(--control-bg-hover);
+  color: var(--control-ink);
 }
 .bm-search-empty {
   text-align: center;
@@ -1216,7 +1214,7 @@ body.ai-open .topbar {
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: var(--bg-2);
+  background: var(--ui-surface);
   border: 1px solid var(--border-hi);
   border-radius: 16px;
   box-shadow: 0 12px 32px rgba(80, 70, 60, 0.18);
@@ -1389,7 +1387,7 @@ body.ai-open .topbar {
   position: relative;
 }
 .bookmark-item:hover {
-  background: rgba(60, 54, 48, 0.55);
+  background: var(--ui-row-hover);
 }
 .bm-favicon {
   width: 28px; height: 28px;
@@ -1550,6 +1548,173 @@ body.ai-open .topbar {
 }
 .modal-close:hover { color: var(--text); background: rgba(200, 190, 180, 0.15); }
 .modal-body { padding: 22px; }
+#editModal .modal {
+  width: min(720px, 94vw);
+  max-width: 720px;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  --text: var(--ui-ink);
+  --text-2: var(--ui-muted);
+  --text-3: var(--ui-subtle);
+  --border: var(--ui-border);
+  --border-hi: var(--ui-border);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border-color: var(--ui-border);
+  color-scheme: dark;
+}
+[data-ui-tone="light"] #editModal .modal { color-scheme: light; }
+#editModal.modal-mask {
+  background: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+[data-ui-tone="light"] #editModal.modal-mask { background: rgba(16, 32, 24, 0.22); }
+body.perf-mode #editModal.modal-mask {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#editModal .modal-head { background: transparent; }
+#editModal .modal-head,
+#editModal .modal-foot { border-color: var(--ui-border); }
+#editModal .modal-close:hover { background: var(--ui-row-hover); }
+#editModal .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+#editModal .form-label input,
+#editModal .form-label select {
+  background: var(--control-bg);
+  border-color: var(--ui-border);
+  color: var(--control-ink);
+}
+#editModal .form-label input:focus,
+#editModal .form-label select:focus {
+  background: var(--control-bg-hover);
+  border-color: var(--ui-border);
+  box-shadow: 0 0 0 2px var(--ui-border);
+}
+#editModal .form-label select option {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+#editModal .action-btn {
+  background: var(--ui-row-hover);
+  border-color: var(--ui-border);
+  color: var(--ui-ink);
+}
+#editModal .action-btn:hover {
+  background: var(--control-bg-hover);
+  border-color: var(--ui-border);
+  color: var(--control-ink);
+  transform: none;
+  box-shadow: none;
+}
+#editModal .action-btn.primary {
+  background: var(--control-bg);
+  border-color: var(--ui-border);
+  color: var(--control-ink);
+}
+#editModal .action-btn.primary:hover { background: var(--control-bg-hover); }
+.edit-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.edit-choice-panel {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+}
+.edit-choice-head {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.edit-choice-add {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-accent);
+  cursor: pointer;
+  font: inherit;
+}
+.edit-choice-add:hover { background: var(--ui-row-hover); }
+.edit-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-border) transparent;
+}
+.edit-choice-list::-webkit-scrollbar { width: 4px; }
+.edit-choice-list::-webkit-scrollbar-thumb {
+  background: var(--ui-border);
+  border-radius: 4px;
+}
+.edit-choice {
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--ui-row-hover);
+  color: var(--ui-muted);
+  font: 13px var(--font-main);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.edit-choice:hover { background: var(--control-bg-hover); color: var(--control-ink); }
+.edit-choice.selected {
+  background: var(--control-bg);
+  border-color: var(--ui-accent);
+  color: var(--control-ink);
+}
+#editSmartChoices .edit-choice[data-value=""] { grid-column: 1 / -1; }
+.edit-new-folder {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.edit-new-folder[hidden] { display: none; }
+.edit-new-folder input {
+  min-width: 0;
+  flex: 1;
+  padding: 7px 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--control-bg);
+  color: var(--control-ink);
+  font: 13px var(--font-main);
+}
+.edit-new-folder input::placeholder { color: var(--control-hint); }
+.edit-new-folder button {
+  padding: 7px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--control-bg);
+  color: var(--control-ink);
+  cursor: pointer;
+}
+.edit-new-folder button:hover { background: var(--control-bg-hover); }
+@media (max-width: 640px) {
+  .edit-choice-grid { grid-template-columns: 1fr; }
+}
 .form-label {
   display: block;
   margin-bottom: 16px;
@@ -1675,12 +1840,12 @@ body.ai-open .topbar {
   box-shadow: 0 10px 28px rgba(125, 185, 168, 0.22), 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
-/* 顶栏三个入口共用同一层级的底色和交互反馈。 */
+/* 顶栏三个入口与中央搜索框使用同一套背景色和反馈。 */
 .status .bm-search-wrap,
 .status .ai-circle,
 .status .panel-toggle {
   height: 36px;
-  background: rgba(18, 24, 22, 0.42);
+  background: var(--control-bg);
   border: 0;
   box-shadow: none;
   backdrop-filter: none;
@@ -1692,7 +1857,7 @@ body.ai-open .topbar {
 .status .ai-circle:hover,
 .status .ai-circle.open,
 .status .panel-toggle:hover {
-  background: rgba(18, 24, 22, 0.58);
+  background: var(--control-bg-hover);
   box-shadow: none;
   transform: none;
 }
@@ -1700,17 +1865,17 @@ body.ai-open .topbar {
   transition: width .18s ease, background .18s ease;
 }
 .status .bm-search-icon {
-  color: #a8d7c7;
+  color: var(--control-ink);
 }
 .status .bm-search-wrap input {
-  color: #e8eeeb;
+  color: var(--control-ink);
 }
 .status .bm-search-wrap input::placeholder {
-  color: rgba(232, 238, 235, 0.58);
+  color: var(--control-hint);
 }
 .status .ai-circle,
 .status .panel-toggle {
-  color: #a8d7c7;
+  color: var(--control-ink);
 }
 
 /* ========== 书签面板（右侧抽屉） ========== */
@@ -1736,7 +1901,7 @@ body.ai-open .topbar {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-2);
+  background: var(--ui-surface);
   border-left: 1px solid var(--border);
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.24);
   z-index: 3100;
@@ -1769,16 +1934,16 @@ body.ai-open .topbar {
   padding: 5px 12px;
   font-size: 12px;
   font-family: inherit;
-  color: var(--accent);
-  background: rgba(125, 185, 168, 0.12);
-  border: 1px solid rgba(125, 185, 168, 0.35);
+  color: var(--ui-accent);
+  background: var(--ui-row-hover);
+  border: 1px solid var(--ui-border);
   border-radius: 999px;
   cursor: pointer;
   transition: all .25s ease;
   white-space: nowrap;
 }
 .fav-perm-btn:hover {
-  background: rgba(125, 185, 168, 0.22);
+  background: var(--control-bg-hover);
 }
 .bp-head .view-switch {
   margin-left: auto;
@@ -1805,7 +1970,7 @@ body.ai-open .topbar {
 }
 .bp-close:hover {
   color: var(--text);
-  background: rgba(200, 190, 180, 0.15);
+  background: var(--ui-row-hover);
 }
 .bp-body {
   flex: 1;
@@ -1846,7 +2011,7 @@ body.ai-open .topbar {
   text-align: left;
 }
 .bp-groups .group-head:hover {
-  background: rgba(125, 185, 168, 0.08);
+  background: var(--ui-row-hover);
 }
 .bp-groups .group-icon {
   width: 28px;
@@ -1854,6 +2019,13 @@ body.ai-open .topbar {
   background: transparent;
   box-shadow: none;
 }
+.bp-groups .group-icon.smart-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--ui-muted);
+  flex-shrink: 0;
+}
+.bp-groups .group-icon.smart-icon svg { display: block; }
 .bp-groups .group-count {
   padding: 0;
   background: transparent;
@@ -1885,63 +2057,86 @@ body.ai-open .topbar {
 
 /* 硬编码深色小部件在亮主题下的翻转 */
 [data-bg="light"] .action-btn,
-[data-bg="light"] .view-switch,
-[data-bg="light"] .group-count,
 [data-bg="light"] .enter-hint {
   background: rgba(255, 255, 255, 0.55);
   border-color: rgba(0, 0, 0, 0.15);
   color: #3a3a3a;
 }
-[data-bg="light"] .action-btn:hover,
-[data-bg="light"] .view-btn:hover {
+[data-bg="light"] .action-btn:hover {
   color: #1a1a1a;
 }
 [data-bg="light"] .action-btn.primary {
   background: linear-gradient(135deg, #2d6b5a, #3a6b50);
   color: #f5f5f5;
 }
-[data-bg="light"] .view-btn.active {
-  background: linear-gradient(135deg, #2d6b5a, #3a6b50);
-  color: #f5f5f5;
-}
-[data-bg="light"] .bm-search-clear {
-  background: rgba(0, 0, 0, 0.12);
-  color: #3a3a3a;
-}
 
-/* 历史记录下拉（此前遗漏的亮色覆盖） */
-[data-bg="light"] .history-popover {
-  background: rgba(255, 255, 255, 0.93);
-  border-color: rgba(0, 0, 0, 0.1);
+/* 所有浮层和书签抽屉共享同一层壁纸取色底，文字不再跟随区域主题漂移。 */
+.engine-popover,
+.history-popover,
+.bm-suggest,
+.ai-circle .cs-options,
+.bookmark-panel {
+  --text: var(--ui-ink);
+  --text-2: var(--ui-muted);
+  --text-3: var(--ui-subtle);
+  --accent: var(--ui-accent);
+  --border: var(--ui-border);
+  --border-hi: var(--ui-border);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border-color: var(--ui-border);
 }
-[data-bg="light"] .history-head span { color: #3a3a3a; }
-[data-bg="light"] .history-clear { color: #6a6a6a; }
-[data-bg="light"] .history-empty { color: #8a8a8a; }
-[data-bg="light"] .history-item { color: #2a2a2a; }
-[data-bg="light"] .history-item:hover,
-[data-bg="light"] .history-item.active { background: rgba(45, 107, 90, 0.1); }
-[data-bg="light"] .hi-text { color: #2a2a2a; }
-[data-bg="light"] .hi-del { color: #9a9a9a; }
-
-/* 书签面板抽屉在亮主题下的细节 */
-[data-bg="light"] .group-icon { box-shadow: none; }
-[data-bg="light"] .bp-close:hover { background: rgba(0, 0, 0, 0.08); }
-
+.engine-popover .engine-popover-item:hover,
+.engine-popover .engine-popover-item.active,
+.history-popover .history-item:hover,
+.history-popover .history-item.active,
+.bm-suggest .bm-suggest-item:hover,
+.bm-suggest .bm-suggest-item.active,
+.ai-circle .cs-option:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-ink);
+}
+.bookmark-panel .view-switch,
+.bookmark-panel .bm-favicon,
+.bookmark-panel .bm-btn {
+  background: var(--ui-row-hover);
+  border-color: var(--ui-border);
+  box-shadow: none;
+}
+.bookmark-panel .view-btn.active {
+  background: var(--control-bg);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+}
+.bookmark-panel .view-btn.active,
+.bookmark-panel .bm-btn {
+  color: var(--ui-ink);
+}
+.engine-popover .engine-popover-item:hover { transform: none; }
+.engine-popover .engine-popover-item.active { box-shadow: none; }
+.bm-suggest .bs-favicon,
+.bm-suggest .bs-folder {
+  background: var(--ui-row-hover);
+  border-color: var(--ui-border);
+}
+.bookmark-panel .bp-groups .group-count {
+  background: transparent;
+  border: 0;
+  color: var(--ui-subtle);
+}
 /* ========== 深色主题：照片上的文字加阴影提升可读性 ========== */
-.brand-text,
-.status {
+.brand-text {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 .ai-circle-text,
 .panel-toggle {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  text-shadow: none;
 }
 .hero-sub {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 .search-box input,
 .search-box input::placeholder {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  text-shadow: none;
 }
 .daily-quote .quote-text {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
@@ -1955,8 +2150,7 @@ body.ai-open .topbar {
 }
 
 /* 亮色区域改用浅色阴影 */
-[data-bg-top="light"] .brand-text,
-[data-bg-top="light"] .status {
+[data-bg-top="light"] .brand-text {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
 }
 [data-bg-mid="light"] .hero-sub {
@@ -2015,7 +2209,7 @@ body.perf-mode .history-popover,
 body.perf-mode .engine-popover,
 body.perf-mode .ai-circle .cs-options,
 body.perf-mode .bm-suggest {
-  background: rgba(16, 20, 19, 0.95) !important;
+  background: var(--ui-surface) !important;
 }
 /* 性能模式按钮高亮态 */
 .poem-mgr-btn.on {

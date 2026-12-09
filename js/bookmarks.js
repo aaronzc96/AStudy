@@ -10,17 +10,14 @@ const Bookmarks = {
   expandedGroupKey: null,
   searchAutoExpand: false,
   panelRendered: false,
-
-  // 智能分类颜色映射（统一绿青冷色调，护眼）
-  smartColors: {
-    ai: '#7db9a8', dev: '#4fd8ff', video: '#8aa8b8', social: '#a8c4b0',
-    shopping: '#8fb8a0', news: '#6ed4ff', finance: '#5cffaf',
-    productivity: '#9aa7ff', learning: '#7db9a8', cloud: '#7ee2ff',
-    search: '#a0a0a0', other: '#6e779b'
-  },
+  smartOverrides: {}, // 书签 id → 手动选择的智能分类 key
+  editFolderOptions: [],
 
   async init() {
     this.viewMode = await Storage.getSetting('bookmark_view_mode', 'folder');
+    const savedOverrides = await Storage.get('bookmark_smart_overrides');
+    this.smartOverrides = savedOverrides && typeof savedOverrides === 'object' && !Array.isArray(savedOverrides)
+      ? savedOverrides : {};
     await this.checkFaviconPerm();
     this.bindPanelControls();
     this.bindEditModal();
@@ -59,6 +56,15 @@ const Bookmarks = {
         this.folderNames = new Map();
         const roots = (tree[0] && tree[0].children) || [];
         roots.forEach(root => this.indexTree(root));
+        const ids = new Set(this.flatBookmarks.map(bm => bm.id));
+        let removed = false;
+        for (const id of Object.keys(this.smartOverrides)) {
+          if (!ids.has(id) || !SMART_CATEGORIES.some(cat => cat.key === this.smartOverrides[id])) {
+            delete this.smartOverrides[id];
+            removed = true;
+          }
+        }
+        if (removed) Storage.set('bookmark_smart_overrides', this.smartOverrides);
 
         if (this.panelOpen) this.render();
         // 书签数据加载完成后，触发页面淡入
@@ -106,7 +112,7 @@ const Bookmarks = {
   // 构建分组：文件夹视图按原目录，智能视图用分类器
   buildGroups(list) {
     if (this.viewMode === 'smart' && typeof Classifier !== 'undefined') {
-      return Classifier.group(list);
+      return Classifier.group(list, this.smartOverrides);
     }
     const map = new Map();
     list.forEach(bm => {
@@ -249,7 +255,7 @@ const Bookmarks = {
         <div class="group-card${expanded ? '' : ' collapsed'}" data-idx="${idx}">
           <button type="button" class="group-head" aria-expanded="${expanded}">
             <div class="group-name">
-              <span class="group-icon" style="color:${meta.color}">${App.escapeHtml(meta.icon)}</span>
+              <span class="group-icon${meta.svg ? ' smart-icon' : ''}"${meta.color ? ` style="color:${meta.color}"` : ''}>${meta.svg ? meta.icon : App.escapeHtml(meta.icon)}</span>
               <span>${App.escapeHtml(g.name)}</span>
               <span class="group-count">${g.bookmarks.length}</span>
             </div>
@@ -270,19 +276,29 @@ const Bookmarks = {
   },
 
   groupMeta(g) {
-    if (this.viewMode === 'smart' && g.key && this.smartColors[g.key]) {
-      return { color: this.smartColors[g.key], icon: this.categoryIcon(g.key) };
+    if (this.viewMode === 'smart' && g.key) {
+      return { icon: this.categoryIcon(g.key), svg: true };
     }
     return { color: '#4fd8ff', icon: g.name.charAt(0).toUpperCase() };
   },
 
   categoryIcon(key) {
     const map = {
-      ai: 'AI', dev: '</>', video: '▶', social: '@', shopping: '購',
-      news: 'N', finance: '$', productivity: '✓', learning: '✎',
-      cloud: '☁', search: 'Q', other: '#'
+      ai: '<path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/>',
+      dev: '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/>',
+      video: '<path d="m8 5 11 7-11 7V5Z"/>',
+      social: '<path d="M20 11a8 8 0 0 1-8 8 9 9 0 0 1-4-.9L4 20l1.3-4A8 8 0 1 1 20 11Z"/>',
+      shopping: '<path d="M5 8h14l1 12H4L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/>',
+      news: '<path d="M5 4h13v15a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7m4 1h7M8 12h7M8 16h5"/>',
+      finance: '<path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/>',
+      productivity: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+      learning: '<path d="M12 6c-2-2-5-2-8-1v14c3-1 6-1 8 1m0-14c2-2 5-2 8-1v14c-3-1-6-1-8 1V6Z"/>',
+      cloud: '<path d="M7 18h11a4 4 0 0 0 .2-8 6 6 0 0 0-11.5-1.2A4.5 4.5 0 0 0 7 18Z"/>',
+      search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+      other: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'
     };
-    return map[key] || key.charAt(0).toUpperCase();
+    const paths = map[key === 'search-results' ? 'search' : key] || map.other;
+    return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   },
 
   lighten(hex, amount) {
@@ -616,13 +632,23 @@ const Bookmarks = {
     document.getElementById('editTitle').value = target.title;
     document.getElementById('editUrl').value = target.url;
 
-    // 分类下拉：现有文件夹 + 新建
-    const folderNames = [...new Set(this.flatBookmarks.map(bm => bm.folderName || '未分类'))].sort();
-    const sel = document.getElementById('editFolder');
-    sel.innerHTML = folderNames.map(name =>
-      `<option value="${App.escapeHtml(name)}"${name === target.folderName ? ' selected' : ''}>${App.escapeHtml(name)}</option>`
-    ).join('') + `<option value="__new__">+ 新建分类...</option>`;
-    sel.dataset.original = target.folderName || '未分类';
+    // 两组选项在弹窗中始终展开，单击即可选中。
+    this.editFolderOptions = [...new Set(this.flatBookmarks.map(bm => bm.folderName || '未分类'))].sort();
+    const folderInput = document.getElementById('editFolder');
+    folderInput.value = target.folderName || '未分类';
+    folderInput.dataset.original = folderInput.value;
+    this.renderEditChoices('editFolderChoices', 'editFolder',
+      this.editFolderOptions.map(name => ({ value: name, label: name })));
+
+    const smartInput = document.getElementById('editSmartCategory');
+    const detected = Classifier.classify(target);
+    smartInput.value = this.smartOverrides[id] || '';
+    this.renderEditChoices('editSmartChoices', 'editSmartCategory', [
+      { value: '', label: `自动判断 · ${detected.name}` },
+      ...SMART_CATEGORIES.map(cat => ({ value: cat.key, label: cat.name }))
+    ]);
+    document.getElementById('editNewFolder').hidden = true;
+    document.getElementById('editNewFolderName').value = '';
 
     document.getElementById('editModal').style.display = 'grid';
     document.getElementById('editModal').dataset.id = id;
@@ -631,6 +657,44 @@ const Bookmarks = {
   closeEdit() {
     const modal = document.getElementById('editModal');
     if (modal) modal.style.display = 'none';
+  },
+
+  renderEditChoices(listId, inputId, options) {
+    const list = document.getElementById(listId);
+    const input = document.getElementById(inputId);
+    list.replaceChildren();
+    options.forEach(option => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'edit-choice';
+      button.textContent = option.label;
+      button.dataset.value = option.value;
+      button.setAttribute('role', 'radio');
+      const selected = option.value === input.value;
+      button.setAttribute('aria-checked', String(selected));
+      button.classList.toggle('selected', selected);
+      button.addEventListener('click', () => {
+        input.value = option.value;
+        list.querySelectorAll('.edit-choice').forEach(item => {
+          const active = item === button;
+          item.classList.toggle('selected', active);
+          item.setAttribute('aria-checked', String(active));
+        });
+      });
+      list.appendChild(button);
+    });
+  },
+
+  addFolderChoice() {
+    const input = document.getElementById('editNewFolderName');
+    const name = input.value.trim();
+    if (!name) { App.toast('请输入文件夹名称', 'err'); return; }
+    if (!this.editFolderOptions.includes(name)) this.editFolderOptions.push(name);
+    document.getElementById('editFolder').value = name;
+    this.renderEditChoices('editFolderChoices', 'editFolder',
+      this.editFolderOptions.map(value => ({ value, label: value })));
+    document.getElementById('editNewFolder').hidden = true;
+    input.value = '';
   },
 
   bindEditModal() {
@@ -643,17 +707,14 @@ const Bookmarks = {
       if (e.target.id === 'editModal') close();
     });
     document.getElementById('saveEdit').addEventListener('click', () => this.saveEdit());
-    // 选择"新建分类"时询问名称
-    document.getElementById('editFolder').addEventListener('change', (e) => {
-      if (e.target.value === '__new__') {
-        const name = prompt('请输入新分类名称：');
-        if (!name) { e.target.value = e.target.dataset.original || ''; return; }
-        const opt = document.createElement('option');
-        opt.value = name;
-        opt.textContent = name;
-        opt.selected = true;
-        e.target.insertBefore(opt, e.target.querySelector('[value="__new__"]'));
-      }
+    const newFolder = document.getElementById('editNewFolder');
+    document.getElementById('editAddFolder').addEventListener('click', () => {
+      newFolder.hidden = !newFolder.hidden;
+      if (!newFolder.hidden) document.getElementById('editNewFolderName').focus();
+    });
+    document.getElementById('editNewFolderConfirm').addEventListener('click', () => this.addFolderChoice());
+    document.getElementById('editNewFolderName').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); this.addFolderChoice(); }
     });
   },
 
@@ -664,10 +725,16 @@ const Bookmarks = {
     let url = document.getElementById('editUrl').value.trim();
     const folderSel = document.getElementById('editFolder');
     const folder = folderSel.value;
+    const smartCategory = document.getElementById('editSmartCategory').value;
     if (!title || !url) { App.toast('名称和 URL 不能为空', 'err'); return; }
+    if (smartCategory && !SMART_CATEGORIES.some(cat => cat.key === smartCategory)) {
+      App.toast('智能分类无效', 'err'); return;
+    }
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
-    await new Promise(resolve => chrome.bookmarks.update(id, { title, url }, resolve));
+    const updated = await new Promise(resolve => chrome.bookmarks.update(id, { title, url }, node =>
+      resolve(!chrome.runtime.lastError && !!node)));
+    if (!updated) { App.toast('保存书签失败', 'err'); return; }
 
     const original = folderSel.dataset.original;
     if (folder !== original) {
@@ -676,7 +743,20 @@ const Bookmarks = {
         await new Promise(resolve => chrome.bookmarks.move(id, { parentId: targetFolderId }, resolve));
       }
     }
+    const previousSmartCategory = this.smartOverrides[id] || '';
+    if (previousSmartCategory !== smartCategory) {
+      if (smartCategory) this.smartOverrides[id] = smartCategory;
+      else delete this.smartOverrides[id];
+      const saved = await Storage.set('bookmark_smart_overrides', this.smartOverrides);
+      if (!saved) {
+        if (previousSmartCategory) this.smartOverrides[id] = previousSmartCategory;
+        else delete this.smartOverrides[id];
+        App.toast('保存智能分类失败', 'err');
+        return;
+      }
+    }
     this.closeEdit();
+    if (this.panelOpen) this.render();
     App.toast('已保存好你的修改', 'ok');
   },
 

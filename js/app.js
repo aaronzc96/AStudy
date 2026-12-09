@@ -42,7 +42,7 @@ const App = {
   },
 
   // ============== 背景图片 ==============
-  // 每次刷新随机选一张，本地保留 10 张（IndexedDB 存 Blob），每天下载一张新图
+  // 每次刷新随机选一张，本地保留 10 张（IndexedDB 存 Blob），每天整组更新
   // 直接在前端 fetch + 存储，避开 service worker 休眠问题
   // 任何存储环节失败都不阻塞显示：最终一定回退到内置兜底图
   async loadBackground() {
@@ -66,15 +66,15 @@ const App = {
       const stored = await Storage.getAll(['bg_last_fetch']);
       lastFetch = stored.bg_last_fetch || '';
     } catch (e) { /* 忽略：仅影响每日下载节奏 */ }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this.backgroundDateKey();
 
     if (blobs.length) {
       // 有缓存：先显示，绝不让网络请求阻塞背景（离线时下载最长挂 30s）
       this.showRandomBackground(blobs, el);
-      // 今日首次 → 后台静默下载新图入库（下次刷新进入随机池）
-      if (lastFetch !== today) {
+      // 今日首次 → 后台下载整组新图，全部成功后一次替换旧缓存。
+      if (lastFetch !== today && navigator.onLine) {
         this.updateBackgrounds(blobs, today);
-      } else if (blobs.length < 10) {
+      } else if (lastFetch === today && blobs.length < 10 && navigator.onLine) {
         this.supplementBackgrounds(blobs, today);
       }
       return;
@@ -89,11 +89,15 @@ const App = {
       blobs.push(blob);
       try {
         await IDB.set('bg_blobs', blobs);
-        await Storage.setAll({ bg_last_fetch: today });
       } catch (e) { console.warn('[背景] 存储失败（不影响本次显示）:', e); }
       this.supplementBackgrounds(blobs, today);
       this.showRandomBackground(blobs, el);
     }
+  },
+
+  backgroundDateKey() {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   },
 
   // 旧数据迁移：chrome.storage.local 的 base64 数组 → IndexedDB 的 Blob 数组
@@ -197,23 +201,33 @@ const App = {
   // 中等亮度图片宁可按暗色处理（暗色文字 + 阴影比亮色文字更耐噪）
   applyBrightnessTheme(regions) {
     const r = regions || { top: 0.5, mid: 0.5, bot: 0.5 };
-    document.documentElement.dataset.bgTop = r.top > 0.55 ? 'light' : 'dark';
-    document.documentElement.dataset.bgMid = r.mid > 0.55 ? 'light' : 'dark';
-    document.documentElement.dataset.bgBot = r.bot > 0.55 ? 'light' : 'dark';
+    const root = document.documentElement;
+    root.style.setProperty('--ui-hue', `${Math.round(r.hue ?? 160)}deg`);
+    root.dataset.bgTop = r.top > 0.55 ? 'light' : 'dark';
+    root.dataset.bgMid = r.mid > 0.55 ? 'light' : 'dark';
+    root.dataset.bgBot = r.bot > 0.55 ? 'light' : 'dark';
     // 整体主题（用于全局变量）：取中部为代表
-    document.documentElement.dataset.bg = r.mid > 0.55 ? 'light' : 'dark';
+    root.dataset.bg = r.mid > 0.55 ? 'light' : 'dark';
+    // 控件与面板统一使用一个明暗方案，避免顶部和中部出现不同色块。
+    root.dataset.uiTone = r.top * 0.35 + r.mid * 0.5 + r.bot * 0.15 > 0.5
+      ? 'light' : 'dark';
   },
 
-  // 后台静默更新：下载今日新图入库，不阻塞当前显示
-  async updateBackgrounds(blobs, today) {
+  // 后台按三张一批获取 10 张；有一张失败就保留旧缓存，下次打开重试。
+  async updateBackgrounds(_blobs, today) {
     try {
-      const blob = await this.fetchOneBackground();
-      if (!blob) return;
-      blobs.push(blob);
-      if (blobs.length > 10) blobs = blobs.slice(blobs.length - 10);
-      await IDB.set('bg_blobs', blobs);
+      const fresh = [];
+      const seedBase = `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+      for (let start = 0; start < 10; start += 3) {
+        const batch = await Promise.all(
+          Array.from({ length: Math.min(3, 10 - start) }, (_, i) =>
+            this.fetchOneBackground(`${seedBase}-${start + i}`))
+        );
+        if (batch.some(blob => !blob)) return;
+        fresh.push(...batch);
+      }
+      await IDB.set('bg_blobs', fresh);
       await Storage.setAll({ bg_last_fetch: today });
-      if (blobs.length < 10) this.supplementBackgrounds(blobs, today);
     } catch (e) {
       console.warn('[背景] 后台更新失败:', e);
     }
@@ -227,7 +241,7 @@ const App = {
         if (!blob) break;
         blobs.push(blob);
         await IDB.set('bg_blobs', blobs);
-        await Storage.setAll({ bg_last_fetch: today });
+        if (blobs.length === 10) await Storage.setAll({ bg_last_fetch: today });
       } catch (e) {
         console.warn('[背景] 补充失败:', e);
         break;
@@ -236,11 +250,10 @@ const App = {
   },
 
   // 下载单张背景图（前端 fetch，Picsum 随机图），返回 Blob 或 null
-  async fetchOneBackground() {
+  async fetchOneBackground(seed = Math.floor(Math.random() * 100000)) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error('timeout')), 30000);
     try {
-      const seed = Math.floor(Math.random() * 100000);
       const url = `https://picsum.photos/seed/${seed}/1920/1080`;
       const res = await fetch(url, {
         signal: controller.signal,
@@ -266,9 +279,7 @@ const App = {
       return null;
     }
   },
-  // 按区域计算已加载 Image 的亮度
-  // 返回 { top, mid, bot }，每个值 0=纯黑, 1=纯白
-  // 分别对应页面顶栏区、中部搜索框区、底部诗句区
+  // 按实际 cover 裁切范围采样壁纸：分区亮度用于文字对比，主色相供控件共用。
   getImageRegionalBrightness(img) {
     return new Promise((resolve) => {
       try {
@@ -277,7 +288,18 @@ const App = {
         const w = 60, h = 60;
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const viewportRatio = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+        let sx = 0, sy = 0, sw = iw, sh = ih;
+        if (iw / ih > viewportRatio) {
+          sw = ih * viewportRatio;
+          sx = (iw - sw) / 2;
+        } else {
+          sh = iw / viewportRatio;
+          sy = (ih - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
         const fullData = ctx.getImageData(0, 0, w, h).data;
         // 将图片分为上中下三段
         const bandHeight = Math.floor(h / 3);
@@ -292,10 +314,32 @@ const App = {
           }
           return count ? total / count : 0.5;
         };
+        let hueX = 0, hueY = 0, chromaTotal = 0;
+        for (let i = 0; i < fullData.length; i += 4) {
+          const red = fullData[i] / 255;
+          const green = fullData[i + 1] / 255;
+          const blue = fullData[i + 2] / 255;
+          const max = Math.max(red, green, blue);
+          const min = Math.min(red, green, blue);
+          const chroma = max - min;
+          if (chroma < 0.08 || max < 0.14 || min > 0.93) continue;
+          let hue;
+          if (max === red) hue = ((green - blue) / chroma) % 6;
+          else if (max === green) hue = (blue - red) / chroma + 2;
+          else hue = (red - green) / chroma + 4;
+          const radians = hue * Math.PI / 3;
+          hueX += Math.cos(radians) * chroma;
+          hueY += Math.sin(radians) * chroma;
+          chromaTotal += chroma;
+        }
+        const hue = chromaTotal && Math.hypot(hueX, hueY) / chromaTotal > 0.1
+          ? (Math.atan2(hueY, hueX) * 180 / Math.PI + 360) % 360
+          : 160;
         resolve({
           top: calcBand(0, bandHeight),
           mid: calcBand(bandHeight, bandHeight * 2),
-          bot: calcBand(bandHeight * 2, h)
+          bot: calcBand(bandHeight * 2, h),
+          hue
         });
       } catch (e) {
         console.warn('[背景] 区域亮度计算失败:', e && e.message);
@@ -304,7 +348,7 @@ const App = {
     });
   },
 
-  // 随机选取一句诗意标题（每次刷新切换）
+  // 当前页显示上次获取的短句，本次请求只更新缓存，下一次打开才使用。
   heroTitle() {
     const titles = [
       '今日，愿你有光',
@@ -318,9 +362,103 @@ const App = {
       '山河无恙，岁月无忧',
       '愿你成为自己的光'
     ];
-    const idx = Math.floor(Math.random() * titles.length);
+    const now = new Date();
+    const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    const idx = dayNumber % titles.length;
     const el = document.querySelector('.hero-title .gradient-text');
-    if (el) el.textContent = titles[idx];
+    if (!el) return;
+    const pool = this.getHeroTitlePool();
+    let lastShown = '';
+    try { lastShown = localStorage.getItem('hero_quote_last_shown') || ''; } catch (e) { /* 缓存不可用 */ }
+    const next = pool.find(item => this.cleanHeroTitle(item.hitokoto) !== lastShown) || pool[0];
+    if (!next || !this.renderHeroTitle(el, next)) {
+      const previousIndex = titles.indexOf(lastShown);
+      const fallback = titles[previousIndex < 0 ? idx : (previousIndex + 1) % titles.length];
+      el.textContent = fallback;
+      el.removeAttribute('href');
+      el.removeAttribute('title');
+    }
+    try { localStorage.setItem('hero_quote_last_shown', el.textContent); } catch (e) { /* 缓存不可用 */ }
+    if (navigator.onLine) this.fetchHeroTitle();
+  },
+
+  cleanHeroTitle(value) {
+    return typeof value === 'string'
+      ? value.trim().replace(/[\p{P}\p{S}\s]+$/gu, '').trim()
+      : '';
+  },
+
+  isHeroTitleUsable(value) {
+    const quote = this.cleanHeroTitle(value);
+    return !!quote && quote.length <= 36 && !quote.includes('回') &&
+      typeof HeroFont !== 'undefined' && HeroFont.supports(quote);
+  },
+
+  getHeroTitlePool() {
+    let saved = [], legacy = null;
+    try {
+      saved = JSON.parse(localStorage.getItem('hero_quote_pool') || '[]');
+      legacy = JSON.parse(localStorage.getItem('hero_quote_cache') || 'null');
+    } catch (e) { /* 缓存不可用 */ }
+    const items = [...(Array.isArray(saved) ? saved : []), legacy];
+    const seen = new Set();
+    return items.filter(item => {
+      if (!this.isHeroTitleUsable(item?.hitokoto)) return false;
+      const text = this.cleanHeroTitle(item.hitokoto);
+      if (seen.has(text)) return false;
+      seen.add(text);
+      return true;
+    }).slice(0, 8);
+  },
+
+  renderHeroTitle(el, data) {
+    const quote = this.cleanHeroTitle(data?.hitokoto);
+    if (!this.isHeroTitleUsable(quote)) return false;
+    el.textContent = quote;
+    const source = [data.from_who, data.from].filter(v => typeof v === 'string' && v.trim()).join(' · ');
+    el.title = source ? `一言 · ${source}` : '一言 · 查看出处';
+    const uuid = typeof data.uuid === 'string' && /^[0-9a-f-]{36}$/i.test(data.uuid)
+      ? data.uuid : '';
+    el.href = uuid ? `https://hitokoto.cn?uuid=${uuid}` : 'https://hitokoto.cn/';
+    return true;
+  },
+
+  async fetchHeroTitle() {
+    // 初次建立两条在线短句缓存，后续每次刷新补入一条，减少连续重复。
+    const target = this.getHeroTitlePool().length < 2
+      ? 2 - this.getHeroTitlePool().length : 1;
+    let accepted = 0;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 550));
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch('https://v1.hitokoto.cn/?c=d&c=e&c=f&max_length=24&encode=json', {
+          signal: controller.signal,
+          credentials: 'omit',
+          cache: 'no-store'
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        const quote = this.cleanHeroTitle(data?.hitokoto);
+        let lastShown = '';
+        try { lastShown = localStorage.getItem('hero_quote_last_shown') || ''; } catch (e) { /* 缓存不可用 */ }
+        const pool = this.getHeroTitlePool();
+        if (!this.isHeroTitleUsable(quote) || quote === lastShown ||
+            pool.some(item => this.cleanHeroTitle(item.hitokoto) === quote)) continue;
+        data.hitokoto = quote;
+        try {
+          localStorage.setItem('hero_quote_pool', JSON.stringify([data, ...pool].slice(0, 8)));
+          localStorage.setItem('hero_quote_cache', JSON.stringify(data));
+        } catch (e) { /* 缓存不可用 */ }
+        if (++accepted >= target) return;
+      } catch (e) {
+        // 请求失败时保留旧缓存，下次打开仍可显示。
+        return;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
   },
 
   greeting() {
@@ -683,7 +821,7 @@ const App = {
         // bg_last_fetch 置为今天，避免导入当天触发新下载把导入的图挤出去
         await IDB.set('bg_blobs', blobs);
         await Storage.setAll({
-          bg_last_fetch: new Date().toISOString().slice(0, 10)
+          bg_last_fetch: this.backgroundDateKey()
         });
         this.loadBackground();
         const bad = candidates.length - blobs.length;

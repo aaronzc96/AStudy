@@ -17,7 +17,14 @@ const Storage = {
   set(key, value) {
     return new Promise((resolve) => {
       try {
-        chrome.storage.local.set({ [key]: value }, () => resolve(true));
+        chrome.storage.local.set({ [key]: value }, () => {
+          if (chrome.runtime.lastError) {
+            console.warn('[storage] set 失败:', chrome.runtime.lastError.message);
+            resolve(false);
+            return;
+          }
+          resolve(true);
+        });
       } catch (e) { console.warn('[storage] set 异常:', e); resolve(false); }
     });
   },

@@ -13,7 +13,8 @@
   ],
   "host_permissions": [
     "https://picsum.photos/*",
-    "https://v2.jinrishici.com/*"
+    "https://v2.jinrishici.com/*",
+    "https://v1.hitokoto.cn/*"
   ],
   "optional_host_permissions": [
     "<all_urls>"

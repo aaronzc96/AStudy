@@ -2,7 +2,7 @@
 const SMART_CATEGORIES = [
   {
     key: 'ai',
-    name: '🤖 AI 智能',
+    name: 'AI 智能',
     domains: [
       'openai.com', 'chat.openai.com', 'chatgpt.com', 'gemini.google.com', 'aistudio.google.com',
       'deepseek.com', 'chat.deepseek.com', 'claude.ai', 'kimi.moonshot.cn', 'moonshot.cn',
@@ -15,7 +15,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'dev',
-    name: '💻 开发技术',
+    name: '开发技术',
     domains: [
       'github.com', 'gitlab.com', 'gitee.com', 'bitbucket.org',
       'stackoverflow.com', 'stackexchange.com', 'segmentfault.com', 'juejin.cn', 'v2ex.com',
@@ -33,7 +33,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'video',
-    name: '🎬 视频娱乐',
+    name: '视频娱乐',
     domains: [
       'youtube.com', 'youtu.be', 'bilibili.com', 'douyin.com', 'tiktok.com', 'kuaishou.com',
       'youku.com', 'iqiyi.com', 'v.qq.com', 'mgtv.com', 'pptv.com', 'le.com',
@@ -45,7 +45,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'social',
-    name: '💬 社交网络',
+    name: '社交网络',
     domains: [
       'weibo.com', 'weibo.cn', 'twitter.com', 'x.com', 'facebook.com', 'instagram.com',
       'linkedin.com', 'threads.net', 'snapchat.com', 'pinterest.com', 'reddit.com',
@@ -56,7 +56,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'shopping',
-    name: '🛒 购物生活',
+    name: '购物生活',
     domains: [
       'taobao.com', 'tmall.com', 'jd.com', 'pdd.com', 'amazon.com', 'ebay.com', 'aliexpress.com',
       'suning.com', 'gome.com.cn', 'dangdang.com', 'vip.com', 'xiaohongshu.com',
@@ -69,7 +69,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'news',
-    name: '📰 新闻资讯',
+    name: '新闻资讯',
     domains: [
       'news.', 'sina.com.cn', 'sohu.com', '163.com', 'ifeng.com', 'thepaper.cn',
       'cctv.com', 'people.com.cn', 'xinhuanet.com', 'china.com.cn', 'guancha.cn',
@@ -81,7 +81,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'finance',
-    name: '💰 金融理财',
+    name: '金融理财',
     domains: [
       'alipay.com', 'wechatpay', 'tenpay.com', 'pay.weixin.qq.com',
       'bankcomm.com', 'icbc.com.cn', 'ccb.com', 'boc.cn', 'abchina.com', 'bankofchina.com',
@@ -93,7 +93,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'productivity',
-    name: '📎 效率工具',
+    name: '效率工具',
     domains: [
       'feishu.cn', 'larksuite.com', 'dingtalk.com', 'qiye.weixin.qq.com', 'wecom.work',
       'notion.so', 'notion.site', 'yuque.com', 'docs.qq.com', 'shimo.im',
@@ -106,7 +106,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'learning',
-    name: '📚 学习提升',
+    name: '学习提升',
     domains: [
       'mooc.', 'icourse163.org', 'xuetangx.com', 'cnmooc.org',
       'coursera.org', 'edx.org', 'udemy.com', 'khanacademy.org',
@@ -119,7 +119,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'cloud',
-    name: '☁️ 云存储',
+    name: '云存储',
     domains: [
       'drive.google.com', 'pan.baidu.com', 'pan.xunlei.com', 'yun.139.com',
       'dropbox.com', 'onedrive.com', 'icloud.com', 'box.com', 'mega.nz',
@@ -130,7 +130,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'search',
-    name: '🔍 搜索引擎',
+    name: '搜索引擎',
     domains: [
       'google.com', 'bing.com', 'baidu.com', 'sogou.com', 'so.com', 'duckduckgo.com',
       'yahoo.com', 'yandex.com', 'naver.com'
@@ -139,7 +139,7 @@ const SMART_CATEGORIES = [
   },
   {
     key: 'other',
-    name: '📦 其他站点',
+    name: '其他站点',
     domains: [],
     titleKeywords: []
   }
@@ -221,10 +221,11 @@ const Classifier = {
   },
 
   // 对书签列表进行智能分组
-  group(bookmarks) {
+  group(bookmarks, overrides = {}) {
     const groups = SMART_CATEGORIES.map(cat => ({ name: cat.name, key: cat.key, bookmarks: [] }));
     bookmarks.forEach(bm => {
-      const cat = this.classify(bm);
+      const manual = SMART_CATEGORIES.find(cat => cat.key === overrides[bm.id]);
+      const cat = manual || this.classify(bm);
       const group = groups.find(g => g.key === cat.key) || groups[groups.length - 1];
       group.bookmarks.push(bm);
     });
