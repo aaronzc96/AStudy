@@ -62,25 +62,29 @@ const AISearch = {
   },
 
   go(site, q) {
+    const siteName = I18n.siteName(site.name);
     // 无输入或站点不支持 URL 直问 → 仅打开主页
     if (!q || site.mode !== 'query' || !site.url || !site.url.includes('{q}')) {
       if (site.mode === 'copy' && q) {
         navigator.clipboard.writeText(q).then(() => {
           chrome.tabs.create({ url: site.home });
-          App.toast(`问题已复制，粘贴到 ${site.name} 即可提问`, 'ok');
+          App.toast(I18n.t(`问题已复制，粘贴到 ${site.name} 即可提问`,
+            `Copied your question. Paste it into ${siteName}`), 'ok');
           this.clearInput();
         });
         return;
       }
       chrome.tabs.create({ url: site.home });
-      App.toast(q ? `正在打开 ${site.name}，请粘贴你的问题` : `正在打开 ${site.name}...`, 'ok');
+      App.toast(q
+        ? I18n.t(`正在打开 ${site.name}，请粘贴你的问题`, `Opening ${siteName}. Paste your question there`)
+        : I18n.t(`正在打开 ${site.name}...`, `Opening ${siteName}…`), 'ok');
       if (q) this.clearInput();
       return;
     }
     // query 模式：直接带着问题打开
     const url = site.url.replace('{q}', encodeURIComponent(q));
     chrome.tabs.create({ url });
-    App.toast(`正在向 ${site.name} 提问...`, 'ok');
+    App.toast(I18n.t(`正在向 ${site.name} 提问...`, `Asking ${siteName}…`), 'ok');
     this.clearInput();
   },
 

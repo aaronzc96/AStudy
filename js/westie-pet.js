@@ -34,7 +34,7 @@ const WestiePet = {
     root.className = 'westie-pet';
     root.tabIndex = 0;
     root.setAttribute('role', 'button');
-    root.setAttribute('aria-label', `${this.petData.name}，左击摸摸，右击打开养成菜单`);
+    root.setAttribute('aria-label', this.petAriaLabel());
     root.innerHTML = '<span class="westie-body"><span class="westie-sprite"></span></span>';
     this.sprite = root.querySelector('.westie-sprite');
     document.body.appendChild(root);
@@ -213,6 +213,7 @@ const WestiePet = {
       </div>`;
     document.body.appendChild(menu);
     this.menu = menu;
+    this.renderMenuLabels();
     trigger.addEventListener('click', () => this.setVisible(!this.petData.visible));
     menu.addEventListener('click', e => e.stopPropagation());
     menu.querySelector('#westieFeed').addEventListener('click', () => this.feed());
@@ -272,7 +273,7 @@ const WestiePet = {
   saveName() {
     const input = this.menu.querySelector('#westieNameInput');
     this.petData.name = this.cleanName(input.value);
-    this.root.setAttribute('aria-label', `${this.petData.name}，左击摸摸，右击打开养成菜单`);
+    this.root.setAttribute('aria-label', this.petAriaLabel());
     this.saveData();
     this.updateMenu();
   },
@@ -289,9 +290,9 @@ const WestiePet = {
 
   updateMenu() {
     if (!this.menu) return;
-    this.menu.querySelector('#westiePetName').textContent = this.petData.name;
+    this.menu.querySelector('#westiePetName').textContent = this.displayName();
     const nameInput = this.menu.querySelector('#westieNameInput');
-    if (document.activeElement !== nameInput) nameInput.value = this.petData.name;
+    if (document.activeElement !== nameInput) nameInput.value = this.displayName();
     this.menu.querySelectorAll('[data-outfit]').forEach(button => {
       const active = button.dataset.outfit === this.petData.outfit;
       button.classList.toggle('active', active);
@@ -305,21 +306,80 @@ const WestiePet = {
     const progress = next == null ? 100 : (this.petData.bondXp - current) / (next - current) * 100;
     this.menu.querySelector('#westieLevel').textContent = `Lv.${level}`;
     this.menu.querySelector('#westieStatus').textContent =
-      `${this.growthTitles[level - 1]} · 今日照顾 ${done}/3 · 已喂 ${this.petData.feedCount} 次`;
+      I18n.t(`${this.growthTitles[level - 1]} · 今日照顾 ${done}/3 · 已喂 ${this.petData.feedCount} 次`,
+        `${['New friend', 'Close companion', 'Playful pal', 'Trusted friend', 'Best friend'][level - 1]} · Care today ${done}/3 · Fed ${this.petData.feedCount} times`);
     this.menu.querySelector('#westieSatietyText').textContent = `${Math.round(this.satietyNow())}%`;
     this.menu.querySelector('#westieSatiety').style.width = `${this.satietyNow()}%`;
     this.menu.querySelector('#westieMoodText').textContent = `${Math.round(this.moodNow())}%`;
     this.menu.querySelector('#westieMood').style.width = `${this.moodNow()}%`;
     this.menu.querySelector('#westieBondText').textContent = next == null
-      ? '已满级' : `${this.petData.bondXp}/${next}`;
+      ? I18n.t('已满级', 'Max level') : `${this.petData.bondXp}/${next}`;
     this.menu.querySelector('#westieBond').style.width = `${progress}%`;
     this.menu.querySelector('#westieNextUnlock').textContent = next == null
-      ? '已经成为最亲近的伙伴' : `下一级解锁：${this.growthUnlocks[level - 1]}`;
-    this.menu.querySelector('#westieFeed').textContent = care.feed ? '喂粮 · 今日已成长' : '喂粮 · +8 亲密';
-    this.menu.querySelector('#westiePlay').textContent = care.play ? '陪玩 · 今日已成长' : '陪玩 · +12 亲密';
-    this.menuTrigger.textContent = this.petData.visible ? '宠物：开' : '宠物：关';
+      ? I18n.t('已经成为最亲近的伙伴', 'You are the closest of friends')
+      : I18n.t(`下一级解锁：${this.growthUnlocks[level - 1]}`,
+        `Next unlock: ${['Double hearts', 'Play notes', 'Daily greeting', 'Triple hearts'][level - 1]}`);
+    this.menu.querySelector('#westieFeed').textContent = care.feed
+      ? I18n.t('喂粮 · 今日已成长', 'Feed · cared for today')
+      : I18n.t('喂粮 · +8 亲密', 'Feed · +8 bond');
+    this.menu.querySelector('#westiePlay').textContent = care.play
+      ? I18n.t('陪玩 · 今日已成长', 'Play · cared for today')
+      : I18n.t('陪玩 · +12 亲密', 'Play · +12 bond');
+    this.menuTrigger.textContent = this.petData.visible
+      ? I18n.t('宠物：开', 'Pet: On') : I18n.t('宠物：关', 'Pet: Off');
     this.menuTrigger.classList.toggle('on', this.petData.visible);
     this.menu.querySelector('#westieReset').hidden = !this.pinned;
+  },
+
+  displayName() {
+    return I18n.lang === 'en' && this.petData.name === '西高地' ? 'Westie' : this.petData.name;
+  },
+
+  petAriaLabel() {
+    return I18n.t(`${this.petData.name}，左击摸摸，右击打开养成菜单`,
+      `${this.displayName()}. Left click to pet; right click for care menu`);
+  },
+
+  renderMenuLabels() {
+    if (!this.menu) return;
+    const set = (selector, zh, en) => {
+      const element = this.menu.querySelector(selector);
+      if (element) element.textContent = I18n.t(zh, en);
+    };
+    set('#westieSaveName', '保存名字', 'Save name');
+    set('.westie-care-tip', '每天首次喂粮、陪玩、摸摸可增加亲密度',
+      'The first feed, play, and pet each day grow your bond');
+    this.menu.querySelectorAll('.westie-stat > span:first-child').forEach((element, index) => {
+      element.textContent = I18n.t(['饱腹', '心情', '亲密度'][index],
+        ['Fullness', 'Mood', 'Bond'][index]);
+    });
+    this.menu.querySelectorAll('.westie-outfit-title').forEach((element, index) => {
+      element.textContent = I18n.t(['动作', '换装'][index], ['Actions', 'Outfits'][index]);
+    });
+    const actions = {
+      happy: ['摸摸', 'Pet'], idle: ['待机', 'Rest'], curious: ['好奇', 'Curious'],
+      stretch: ['伸懒腰', 'Stretch'], held: ['抱抱', 'Pick up'], sleep: ['睡觉', 'Sleep'],
+      walk: ['巡逻', 'Walk'], run: ['跑圈', 'Run around']
+    };
+    for (const [action, [zh, en]] of Object.entries(actions)) {
+      set(`[data-action="${action}"]`, zh, en);
+    }
+    set('#westieReset', '回到底部', 'Move to bottom');
+    set('[data-outfit="scarf"]', '红格围巾', 'Red plaid scarf');
+    set('[data-outfit="vest"]', '绿色针织背心', 'Green knit vest');
+    this.menu.querySelector('#westieNameInput').setAttribute('aria-label',
+      I18n.t('给西高地取名', 'Name your Westie'));
+    this.menu.querySelector('.westie-motion-actions').setAttribute('aria-label',
+      I18n.t('让西高地做动作', 'Westie actions'));
+    this.menu.querySelector('.westie-outfits').setAttribute('aria-label',
+      I18n.t('选择西高地服装', 'Choose a Westie outfit'));
+  },
+
+  refreshLanguage() {
+    if (!this.root) return;
+    this.root.setAttribute('aria-label', this.petAriaLabel());
+    this.renderMenuLabels();
+    this.updateMenu();
   },
 
   setVisible(visible) {

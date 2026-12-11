@@ -159,7 +159,7 @@ const Bookmarks = {
             await this.checkFaviconPerm();
             favBtn.style.display = 'none';
             this.render();
-            App.toast('网站图标已开启', 'ok');
+            App.toast(I18n.t('网站图标已开启', 'Site icons enabled'), 'ok');
           }
         } catch (e) { /* 用户拒绝或环境不支持 */ }
       });
@@ -194,6 +194,27 @@ const Bookmarks = {
     if (backdrop) backdrop.classList.remove('show');
   },
 
+  refreshLanguage() {
+    this.panelRendered = false;
+    if (this.panelOpen) this.render();
+    if (this.renderSuggest) {
+      const suggest = document.getElementById('bmSuggest');
+      const wasOpen = suggest?.classList.contains('show');
+      this.renderSuggest(this.currentMatches || []);
+      if (!wasOpen) suggest?.classList.remove('show');
+    }
+    const modal = document.getElementById('editModal');
+    if (modal?.style.display === 'grid') {
+      const target = this.flatBookmarks.find(bookmark => bookmark.id === modal.dataset.id);
+      const detected = target ? Classifier.classify(target) : SMART_CATEGORIES.at(-1);
+      modal.querySelectorAll('#editSmartChoices .edit-choice').forEach(button => {
+        const category = SMART_CATEGORIES.find(item => item.key === button.dataset.value);
+        button.textContent = category ? I18n.categoryName(category)
+          : I18n.t(`自动判断 · ${detected.name}`, `Auto-detect · ${I18n.categoryName(detected)}`);
+      });
+    }
+  },
+
   async setViewMode(mode) {
     if (mode !== 'folder' && mode !== 'smart') return;
     this.viewMode = mode;
@@ -225,8 +246,10 @@ const Bookmarks = {
         emptyTip.style.display = 'block';
         const p = emptyTip.querySelector('p');
         if (p) p.textContent = this.searchKeyword
-          ? `未找到匹配「${this.searchKeyword}」的书签`
-          : '还没有书签，去浏览器里收藏几个吧';
+          ? I18n.t(`未找到匹配「${this.searchKeyword}」的书签`,
+            `No bookmarks match “${this.searchKeyword}”`)
+          : I18n.t('还没有书签，去浏览器里收藏几个吧',
+            'No bookmarks yet. Add a few in your browser.');
       }
       return;
     }
@@ -234,7 +257,7 @@ const Bookmarks = {
 
     // 搜索时把全部匹配项放在同一个结果列表，不受文件夹折叠状态限制。
     this.groups = this.searchKeyword
-      ? [{ name: '搜索结果', key: 'search-results', bookmarks: filtered }]
+      ? [{ name: I18n.t('搜索结果', 'Search results'), key: 'search-results', bookmarks: filtered }]
       : this.buildGroups(filtered);
     // 按书签数排序，多的在前
     this.groups.sort((a, b) => b.bookmarks.length - a.bookmarks.length);
@@ -256,7 +279,9 @@ const Bookmarks = {
           <button type="button" class="group-head" aria-expanded="${expanded}">
             <div class="group-name">
               <span class="group-icon${meta.svg ? ' smart-icon' : ''}"${meta.color ? ` style="color:${meta.color}"` : ''}>${meta.svg ? meta.icon : App.escapeHtml(meta.icon)}</span>
-              <span>${App.escapeHtml(g.name)}</span>
+              <span>${App.escapeHtml(this.viewMode === 'smart' && g.key && g.key !== 'search-results'
+                ? I18n.categoryName(SMART_CATEGORIES.find(cat => cat.key === g.key) || g)
+                : g.name)}</span>
               <span class="group-count">${g.bookmarks.length}</span>
             </div>
             <svg class="group-toggle" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -311,7 +336,7 @@ const Bookmarks = {
 
   renderItem(bm) {
     const detail = this.searchKeyword
-      ? `${this.hostOf(bm.url)} · ${bm.folderName || '未分类'}`
+      ? `${this.hostOf(bm.url)} · ${bm.folderName || I18n.t('未分类', 'Unsorted')}`
       : this.hostOf(bm.url);
     return `
       <div class="bookmark-item" data-id="${bm.id}" data-url="${App.escapeHtml(bm.url)}" data-title="${App.escapeHtml(bm.title)}">
@@ -321,8 +346,8 @@ const Bookmarks = {
           <div class="bm-url">${App.escapeHtml(detail)}</div>
         </div>
         <div class="bm-actions">
-          <button class="bm-btn" data-action="edit" title="编辑">✎</button>
-          <button class="bm-btn danger" data-action="delete" title="删除">✕</button>
+          <button class="bm-btn" data-action="edit" title="${I18n.t('编辑', 'Edit')}">✎</button>
+          <button class="bm-btn danger" data-action="delete" title="${I18n.t('删除', 'Delete')}">✕</button>
         </div>
       </div>
     `;
@@ -378,13 +403,13 @@ const Bookmarks = {
       e.preventDefault();
       const { id, url, title } = item.dataset;
       App.showContextMenu(e.clientX, e.clientY, [
-        { label: '打开', icon: '↗', onClick: () => this.openBookmark(url) },
-        { label: '在新标签打开', icon: '⊕', onClick: () => this.openBookmark(url, true) },
+        { label: I18n.t('打开', 'Open'), icon: '↗', onClick: () => this.openBookmark(url) },
+        { label: I18n.t('在新标签打开', 'Open in new tab'), icon: '⊕', onClick: () => this.openBookmark(url, true) },
         { divider: true },
-        { label: '编辑', icon: '✎', onClick: () => this.openEdit(id) },
+        { label: I18n.t('编辑', 'Edit'), icon: '✎', onClick: () => this.openEdit(id) },
         { divider: true },
-        { label: '删除', icon: '✕', danger: true, onClick: () => this.deleteOne(id, title) },
-        { label: '复制 URL', icon: '⎘', onClick: () => this.copyUrl(url) }
+        { label: I18n.t('删除', 'Delete'), icon: '✕', danger: true, onClick: () => this.deleteOne(id, title) },
+        { label: I18n.t('复制 URL', 'Copy URL'), icon: '⎘', onClick: () => this.copyUrl(url) }
       ]);
     });
   },
@@ -401,6 +426,7 @@ const Bookmarks = {
 
     const renderSuggest = (matches) => {
       currentMatches = matches;
+      this.currentMatches = matches;
       if (!matches.length) {
         suggest.classList.remove('show');
         suggest.innerHTML = '';
@@ -415,13 +441,15 @@ const Bookmarks = {
             <div class="bs-title">${App.escapeHtml(bm.title)}</div>
             <div class="bs-url">${App.escapeHtml(this.hostOf(bm.url))}</div>
           </div>
-          <span class="bs-folder">${App.escapeHtml(bm.folderName || '未分类')}</span>
+          <span class="bs-folder">${App.escapeHtml(bm.folderName || I18n.t('未分类', 'Unsorted'))}</span>
         </div>
       `).join('');
       const more = matches.length > max
-        ? `<div class="bm-suggest-foot">还有 <span>${matches.length - max}</span> 个匹配，回车查看全部</div>`
-        : `<div class="bm-suggest-foot">共 <span>${matches.length}</span> 个匹配</div>`;
-      suggest.innerHTML = `<div class="bm-suggest-head">书签匹配</div>${items}${more}`;
+        ? `<div class="bm-suggest-foot">${I18n.t(`还有 <span>${matches.length - max}</span> 个匹配，回车查看全部`,
+            `<span>${matches.length - max}</span> more matches · Enter to view all`)}</div>`
+        : `<div class="bm-suggest-foot">${I18n.t(`共 <span>${matches.length}</span> 个匹配`,
+            `<span>${matches.length}</span> matches`)}</div>`;
+      suggest.innerHTML = `<div class="bm-suggest-head">${I18n.t('书签匹配', 'Matching bookmarks')}</div>${items}${more}`;
       suggest.classList.add('show');
 
       // 绑定点击
@@ -439,6 +467,7 @@ const Bookmarks = {
         });
       });
     };
+    this.renderSuggest = renderSuggest;
 
     this.hideSuggest = (suggestEl, inputEl) => {
       suggestEl.classList.remove('show');
@@ -622,7 +651,7 @@ const Bookmarks = {
   },
 
   copyUrl(url) {
-    navigator.clipboard.writeText(url).then(() => App.toast('链接已复制', 'ok'));
+    navigator.clipboard.writeText(url).then(() => App.toast(I18n.t('链接已复制', 'Link copied'), 'ok'));
   },
 
   // ============== 编辑 / 删除 ==============
@@ -644,8 +673,9 @@ const Bookmarks = {
     const detected = Classifier.classify(target);
     smartInput.value = this.smartOverrides[id] || '';
     this.renderEditChoices('editSmartChoices', 'editSmartCategory', [
-      { value: '', label: `自动判断 · ${detected.name}` },
-      ...SMART_CATEGORIES.map(cat => ({ value: cat.key, label: cat.name }))
+      { value: '', label: I18n.t(`自动判断 · ${detected.name}`,
+        `Auto-detect · ${I18n.categoryName(detected)}`) },
+      ...SMART_CATEGORIES.map(cat => ({ value: cat.key, label: I18n.categoryName(cat) }))
     ]);
     document.getElementById('editNewFolder').hidden = true;
     document.getElementById('editNewFolderName').value = '';
@@ -688,7 +718,7 @@ const Bookmarks = {
   addFolderChoice() {
     const input = document.getElementById('editNewFolderName');
     const name = input.value.trim();
-    if (!name) { App.toast('请输入文件夹名称', 'err'); return; }
+    if (!name) { App.toast(I18n.t('请输入文件夹名称', 'Enter a folder name'), 'err'); return; }
     if (!this.editFolderOptions.includes(name)) this.editFolderOptions.push(name);
     document.getElementById('editFolder').value = name;
     this.renderEditChoices('editFolderChoices', 'editFolder',
@@ -726,15 +756,15 @@ const Bookmarks = {
     const folderSel = document.getElementById('editFolder');
     const folder = folderSel.value;
     const smartCategory = document.getElementById('editSmartCategory').value;
-    if (!title || !url) { App.toast('名称和 URL 不能为空', 'err'); return; }
+    if (!title || !url) { App.toast(I18n.t('名称和 URL 不能为空', 'Name and URL are required'), 'err'); return; }
     if (smartCategory && !SMART_CATEGORIES.some(cat => cat.key === smartCategory)) {
-      App.toast('智能分类无效', 'err'); return;
+      App.toast(I18n.t('智能分类无效', 'Invalid smart category'), 'err'); return;
     }
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
     const updated = await new Promise(resolve => chrome.bookmarks.update(id, { title, url }, node =>
       resolve(!chrome.runtime.lastError && !!node)));
-    if (!updated) { App.toast('保存书签失败', 'err'); return; }
+    if (!updated) { App.toast(I18n.t('保存书签失败', 'Could not save bookmark'), 'err'); return; }
 
     const original = folderSel.dataset.original;
     if (folder !== original) {
@@ -751,13 +781,13 @@ const Bookmarks = {
       if (!saved) {
         if (previousSmartCategory) this.smartOverrides[id] = previousSmartCategory;
         else delete this.smartOverrides[id];
-        App.toast('保存智能分类失败', 'err');
+        App.toast(I18n.t('保存智能分类失败', 'Could not save smart category'), 'err');
         return;
       }
     }
     this.closeEdit();
     if (this.panelOpen) this.render();
-    App.toast('已保存好你的修改', 'ok');
+    App.toast(I18n.t('已保存好你的修改', 'Changes saved'), 'ok');
   },
 
   // 查找同名文件夹，不存在则在"其他书签"下创建，返回其 id
@@ -788,9 +818,9 @@ const Bookmarks = {
   },
 
   deleteOne(id, title) {
-    if (!confirm(`确定移除书签「${title}」吗？`)) return;
+    if (!confirm(I18n.t(`确定移除书签「${title}」吗？`, `Remove bookmark “${title}”?`))) return;
     chrome.bookmarks.remove(id, () => {
-      App.toast('已移除', 'ok');
+      App.toast(I18n.t('已移除', 'Removed'), 'ok');
     });
   }
 };

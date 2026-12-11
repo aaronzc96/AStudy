@@ -1,4 +1,4 @@
-/* 宠物高于普通控件，编辑弹窗、书签抽屉和诗词展开时暂时隐藏。 */
+/* 平时宠物在前景；操作搜索和菜单时，控件可覆盖宠物但宠物保持可见。 */
 .westie-pet {
   --westie-x: 24px;
   --westie-lift: 0px;
@@ -27,8 +27,13 @@
 .westie-pet.is-settling { transition: transform .28s ease-out; }
 body:has(.search-box:focus-within, .history-popover.show, .engine-popover.show,
   .bm-search-wrap:focus-within, .bm-suggest.show, .ai-circle.open,
-  .bookmark-panel.open, .daily-quote.expanded, .footer-popover:not([hidden]),
-  .modal-mask[style*="display: grid"]) .westie-pet {
+  .footer-popover:not([hidden])) .westie-pet {
+  z-index: 2;
+}
+body:has(.bookmark-panel.open) .westie-pet {
+  z-index: 3050;
+}
+body:has(.daily-quote.expanded, .modal-mask[style*="display: grid"]) .westie-pet {
   visibility: hidden;
   pointer-events: none;
 }

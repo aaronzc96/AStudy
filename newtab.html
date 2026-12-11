@@ -62,13 +62,14 @@
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
           </svg>
         </button>
+        <button type="button" class="language-toggle" id="languageToggle" title="切换为英文" aria-label="切换为英文">EN</button>
       </div>
     </header>
 
     <!-- Hero 区域 -->
     <section class="hero">
       <h1 class="hero-title">
-        <a class="gradient-text" target="_blank" rel="noopener noreferrer"></a>
+        <span class="gradient-text"></span>
       </h1>
       <p class="hero-sub" id="greeting"></p>
 
@@ -128,8 +129,13 @@
         <div class="quote-title"></div>
         <div class="quote-author"></div>
         <div class="quote-full"></div>
+        <a class="quote-source" id="quoteSource" href="https://poetrydb.org/" target="_blank" rel="noopener noreferrer" hidden>PoetryDB · CC BY 4.0</a>
       </div>
-      <button class="quote-close" id="quoteCloseBtn" type="button" title="关闭诗词" aria-label="关闭诗词">×</button>
+      <button class="quote-close" id="quoteCloseBtn" type="button" title="关闭诗词" aria-label="关闭诗词">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M5 5l14 14M19 5L5 19" />
+        </svg>
+      </button>
     </div>
     <!-- 诗句展开时的点击遮罩（点击关闭） -->
     <div class="quote-backdrop" id="quoteBackdrop"></div>
@@ -231,10 +237,13 @@
 
   <script src="js/config.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/idb.js"></script>
   <script src="js/classifier.js"></script>
   <script src="js/coderain.js"></script>
   <script src="js/poems.js"></script>
+  <script src="js/english-content.js"></script>
+  <script src="js/english-poetry.js"></script>
   <script src="js/bookmarks.js"></script>
   <script src="js/search.js"></script>
   <script src="js/ai-search.js"></script>

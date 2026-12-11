@@ -41,7 +41,7 @@ const SMART_CATEGORIES = [
       'spotify.com', 'music.163.com', 'y.qq.com', 'kugou.com', 'kuwo.cn', 'xiami.com',
       'twitch.tv', 'douyu.com', 'huya.com', 'cc.163.com'
     ],
-    titleKeywords: ['视频', '电影', '电视剧', '综艺', '动漫', '音乐', '直播', '抖音', '快手', 'b站', '哔哩哔哩', 'youtube', 'netflix']
+    titleKeywords: ['视频', '电影', '电视剧', '综艺', '动漫', '音乐', '直播', '抖音', '快手', 'b站', '哔哩哔哩', 'youtube', 'netflix', 'video', 'movie', 'film', 'music', 'streaming', 'podcast']
   },
   {
     key: 'social',
@@ -52,7 +52,7 @@ const SMART_CATEGORIES = [
       'zhihu.com', 'tieba.baidu.com', 'douban.com', 'xiaohongshu.com', 'xhslink.com',
       'qq.com', 'weixin.qq.com', 'wx.qq.com', 'im.dingtalk.com'
     ],
-    titleKeywords: ['微博', '推特', '知乎', '豆瓣', '小红书', '贴吧', '论坛', '社区', '朋友圈', 'linkedin', 'reddit']
+    titleKeywords: ['微博', '推特', '知乎', '豆瓣', '小红书', '贴吧', '论坛', '社区', '朋友圈', 'linkedin', 'reddit', 'social', 'community', 'forum']
   },
   {
     key: 'shopping',
@@ -65,7 +65,7 @@ const SMART_CATEGORIES = [
       'ikea.com', 'muji.com', 'uniqlo.com', 'zara.com', 'hm.com',
       'ctrip.com', 'qunar.com', '12306.cn', 'fliggy.com', 'tuniu.com', 'ly.com'
     ],
-    titleKeywords: ['淘宝', '京东', '天猫', '拼多多', '亚马逊', '外卖', '团购', '酒店', '机票', '购物', '秒杀', '优惠券', '旅行', '火车票']
+    titleKeywords: ['淘宝', '京东', '天猫', '拼多多', '亚马逊', '外卖', '团购', '酒店', '机票', '购物', '秒杀', '优惠券', '旅行', '火车票', 'shopping', 'shop', 'store', 'travel', 'hotel']
   },
   {
     key: 'news',
@@ -77,7 +77,7 @@ const SMART_CATEGORIES = [
       '36kr.com', 'huxiu.com', 'sspai.com', 'ifanr.com', 'pingwest.com',
       'techcrunch.com', 'theverge.com', 'engadget.com', 'wired.com'
     ],
-    titleKeywords: ['新闻', '资讯', '日报', '头条', '热点', '财经', '科技', '媒体', '观察者', '澎湃']
+    titleKeywords: ['新闻', '资讯', '日报', '头条', '热点', '财经', '科技', '媒体', '观察者', '澎湃', 'news', 'magazine', 'journal', 'media']
   },
   {
     key: 'finance',
@@ -89,7 +89,7 @@ const SMART_CATEGORIES = [
       'hexun.com', 'cninfo.com.cn', 'cs.com.cn', 'chinastock.com.cn',
       'webull.com', 'robinhood.com', 'futu5.com', 'longbridge.global', 'tigerbrokers.com'
     ],
-    titleKeywords: ['银行', '支付宝', '微信支付', '股票', '基金', '理财', '证券', '期货', '外汇', '比特币', '数字货币', '钱包']
+    titleKeywords: ['银行', '支付宝', '微信支付', '股票', '基金', '理财', '证券', '期货', '外汇', '比特币', '数字货币', '钱包', 'bank', 'investing', 'stocks', 'finance', 'wallet']
   },
   {
     key: 'productivity',
@@ -102,7 +102,7 @@ const SMART_CATEGORIES = [
       'todoist.com', 'ticktick.com', 'omnifocus.com', 'things.apps',
       'mail.google.com', 'outlook.com', 'qq.com', '163.com', '126.com'
     ],
-    titleKeywords: ['办公', '文档', '表格', '协作', '笔记', '任务', '待办', '邮箱', '会议', '日程', '流程图', '思维导图', '网盘']
+    titleKeywords: ['办公', '文档', '表格', '协作', '笔记', '任务', '待办', '邮箱', '会议', '日程', '流程图', '思维导图', '网盘', 'productivity', 'calendar', 'tasks', 'notes', 'email', 'documents']
   },
   {
     key: 'learning',
@@ -115,7 +115,7 @@ const SMART_CATEGORIES = [
       'duolingo.com', 'shanbay.com', 'baike.baidu.com', 'wikipedia.org', 'wiki.',
       'leetcode.cn', 'nowcoder.com', 'acwing.com'
     ],
-    titleKeywords: ['课程', '学习', '教育', '培训', '考试', '题库', '英语', '单词', '百科', '知识', 'mooc', '公开课']
+    titleKeywords: ['课程', '学习', '教育', '培训', '考试', '题库', '英语', '单词', '百科', '知识', 'mooc', '公开课', 'course', 'learning', 'education', 'tutorial']
   },
   {
     key: 'cloud',
@@ -126,7 +126,7 @@ const SMART_CATEGORIES = [
       'aliyundrive.com', 'quark.cn', 'lanzou.com', '123pan.cn', 'cowtransfer.com',
       'wenshushu.cn', 'feijipan.com'
     ],
-    titleKeywords: ['网盘', '云盘', '云存储', '上传', '下载', '文件传输']
+    titleKeywords: ['网盘', '云盘', '云存储', '上传', '下载', '文件传输', 'cloud storage', 'file sharing', 'online drive']
   },
   {
     key: 'search',
@@ -135,7 +135,7 @@ const SMART_CATEGORIES = [
       'google.com', 'bing.com', 'baidu.com', 'sogou.com', 'so.com', 'duckduckgo.com',
       'yahoo.com', 'yandex.com', 'naver.com'
     ],
-    titleKeywords: ['搜索', '搜索首页']
+    titleKeywords: ['搜索', '搜索首页', 'search engine']
   },
   {
     key: 'other',

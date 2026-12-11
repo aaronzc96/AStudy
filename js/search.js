@@ -81,7 +81,9 @@ const Search = {
     const filtered = this.getFilteredHistory(filterText);
 
     if (!filtered.length) {
-      const emptyMsg = `<div class="history-empty">${filterText ? '无匹配的历史记录' : '暂无搜索记录'}</div>`;
+      const emptyMsg = `<div class="history-empty">${filterText
+        ? I18n.t('无匹配的历史记录', 'No matching searches')
+        : I18n.t('暂无搜索记录', 'No recent searches')}</div>`;
       if (this._lastHistorySig !== emptyMsg) {
         list.innerHTML = emptyMsg;
         this._lastHistorySig = emptyMsg;
@@ -107,7 +109,7 @@ const Search = {
           </svg>
         </span>
         <span class="hi-text">${this.escape(q)}</span>
-        <button class="hi-del" title="删除这条记录" data-value="${this.escape(q)}">×</button>
+        <button class="hi-del" title="${I18n.t('删除这条记录', 'Remove this search')}" data-value="${this.escape(q)}">×</button>
       </div>
     `).join('');
 
@@ -166,10 +168,12 @@ const Search = {
     list.innerHTML = Object.keys(this.engines).map(key => {
       const eng = this.engines[key];
       const active = key === this.current ? ' active' : '';
+      const name = key === 'baidu' && eng.name === '百度'
+        ? I18n.t(eng.name, 'Baidu') : eng.name;
       return `
-        <div class="engine-popover-item${active}" data-key="${key}" title="${eng.name}">
+        <div class="engine-popover-item${active}" data-key="${key}" title="${name}">
           <span class="epi-icon">${eng.icon}</span>
-          <span class="epi-name">${eng.name}</span>
+          <span class="epi-name">${name}</span>
         </div>
       `;
     }).join('');
@@ -387,7 +391,7 @@ const Search = {
   // 清空历史记录
   clearHistory() {
     if (!this.history.length) return;
-    if (!confirm('确定清空所有搜索历史吗？')) return;
+    if (!confirm(I18n.t('确定清空所有搜索历史吗？', 'Clear all search history?'))) return;
     this.history = [];
     this.saveHistory();
     this.renderHistory();
@@ -407,11 +411,13 @@ const Search = {
     const renderEditList = (engines) => {
       list.innerHTML = Object.keys(engines).map(key => {
         const eng = engines[key];
+        const displayName = key === 'baidu' && eng.name === '百度'
+          ? I18n.t('百度', 'Baidu') : eng.name;
         return `
           <div class="engine-edit-row" data-key="${key}">
             <span class="eer-icon">${eng.icon}</span>
-            <input type="text" class="eer-name" value="${eng.name}" placeholder="名称" />
-            <input type="text" class="eer-url" value="${eng.url}" placeholder="URL（含?q=）" />
+            <input type="text" class="eer-name" value="${displayName}" placeholder="${I18n.t('名称', 'Name')}" />
+            <input type="text" class="eer-url" value="${eng.url}" placeholder="${I18n.t('URL（含?q=）', 'URL (including ?q=)')}" />
             <button type="button" class="eer-del">×</button>
           </div>
         `;
@@ -447,8 +453,8 @@ const Search = {
       row.dataset.key = tempKey;
       row.innerHTML = `
         <span class="eer-icon">🔍</span>
-        <input type="text" class="eer-name" value="" placeholder="名称" />
-        <input type="text" class="eer-url" value="" placeholder="URL（含?q=）" />
+        <input type="text" class="eer-name" value="" placeholder="${I18n.t('名称', 'Name')}" />
+        <input type="text" class="eer-url" value="" placeholder="${I18n.t('URL（含?q=）', 'URL (including ?q=)')}" />
         <button type="button" class="eer-del">×</button>
       `;
       row.querySelector('.eer-del').addEventListener('click', () => row.remove());
@@ -470,7 +476,7 @@ const Search = {
       await Storage.setAll({ custom_engines: custom });
       modal.style.display = 'none';
       await this.loadEngines();
-      App.toast('搜索引擎已保存', 'ok');
+      App.toast(I18n.t('搜索引擎已保存', 'Search engines saved'), 'ok');
     });
   },
 

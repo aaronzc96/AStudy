@@ -4,9 +4,10 @@ const App = {
   backgroundRefreshRequest: '2026-12-09-new-ten',
 
   async init() {
+    I18n.init();
     await this.bootstrapOfflinePack();
-    this.heroTitle();
     this.greeting();
+    this.heroTitle();
     this.dailyQuote();
     this.initQuoteToggle();
     this.loadBackground();
@@ -15,6 +16,7 @@ const App = {
     AISearch.init();
     Bookmarks.init();
     if (typeof WestiePet !== 'undefined') WestiePet.init();
+    document.addEventListener('astudy:languagechange', () => this.refreshLanguage());
 
     // 全局点击关闭右键菜单与下拉
     document.addEventListener('click', () => this.hideContextMenu());
@@ -85,7 +87,8 @@ const App = {
           await Storage.setAll({ bg_refresh_applied: this.backgroundRefreshRequest });
           const fresh = (await IDB.get('bg_blobs')) || [];
           this.showRandomBackground(fresh, el);
-          this.toast('已自动更换 10 张背景，可导出离线包', 'ok');
+          this.toast(I18n.t('已自动更换 10 张背景，可导出离线包',
+            'Updated 10 backgrounds. You can export an offline pack'), 'ok');
         }).catch(e => console.warn('[背景] 一次性更换失败:', e));
       } else if (lastFetch !== today && navigator.onLine) {
         this.updateBackgrounds(blobs, today);
@@ -374,6 +377,24 @@ const App = {
 
   // 当前页显示上次获取的短句，本次请求只更新缓存，下一次打开才使用。
   heroTitle() {
+    if (I18n.lang === 'en') {
+      const el = document.querySelector('.hero-title .gradient-text');
+      const online = this.getEnglishHeroPool();
+      const quotes = online.length ? online
+        : (window.EN_QUOTES || []).map(text => ({ text }));
+      if (!el || !quotes.length) return;
+      let last = '';
+      try { last = localStorage.getItem('en_quote_last_shown') || ''; } catch (e) { /* Session only. */ }
+      const choices = quotes.filter(item => item.text !== last);
+      const candidates = choices.length ? choices : quotes;
+      const quote = candidates[Math.floor(Math.random() * candidates.length)];
+      el.textContent = quote.text;
+      el.removeAttribute('href');
+      el.removeAttribute('title');
+      this.showEnglishHeroSource(quote);
+      try { localStorage.setItem('en_quote_last_shown', quote.text); } catch (e) { /* Session only. */ }
+      return;
+    }
     const titles = [
       '今日，愿你有光',
       '愿你心有归处',
@@ -404,6 +425,31 @@ const App = {
     }
     try { localStorage.setItem('hero_quote_last_shown', el.textContent); } catch (e) { /* 缓存不可用 */ }
     if (navigator.onLine) this.fetchHeroTitle();
+  },
+
+  getEnglishHeroPool() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem('en_quote_pool') || '[]'); } catch (e) { /* 缓存不可用 */ }
+    return (Array.isArray(saved) ? saved : []).filter(item =>
+      item && item.source === 'PoetryDB' && typeof item.text === 'string' &&
+      item.text.length >= 12 && item.text.length <= 90 &&
+      typeof item.title === 'string' && typeof item.author === 'string'
+    ).slice(0, 20);
+  },
+
+  showEnglishHeroSource(quote) {
+    const el = document.getElementById('greeting');
+    if (!el) return;
+    el.replaceChildren();
+    if (quote.source !== 'PoetryDB') return;
+    el.append(document.createTextNode(`${quote.author} · `));
+    const link = document.createElement('a');
+    link.href = 'https://poetrydb.org/';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'PoetryDB';
+    link.title = `${quote.title} · PoetryDB · CC BY 4.0`;
+    el.append(link);
   },
 
   cleanHeroTitle(value) {
@@ -439,11 +485,8 @@ const App = {
     const quote = this.cleanHeroTitle(data?.hitokoto);
     if (!this.isHeroTitleUsable(quote)) return false;
     el.textContent = quote;
-    const source = [data.from_who, data.from].filter(v => typeof v === 'string' && v.trim()).join(' · ');
-    el.title = source ? `一言 · ${source}` : '一言 · 查看出处';
-    const uuid = typeof data.uuid === 'string' && /^[0-9a-f-]{36}$/i.test(data.uuid)
-      ? data.uuid : '';
-    el.href = uuid ? `https://hitokoto.cn?uuid=${uuid}` : 'https://hitokoto.cn/';
+    el.removeAttribute('href');
+    el.removeAttribute('title');
     return true;
   },
 
@@ -491,27 +534,53 @@ const App = {
   },
 
   async dailyQuote() {
+    const english = I18n.lang === 'en';
+    const storageKey = english ? 'user_poems_en' : 'user_poems';
     // 读取本地诗词库：用户自定义库 + 内置默认库（合并，不替换）
     let userPoems = [];
+    let onlinePoems = [];
     try {
-      const stored = await Storage.getAll('user_poems');
-      userPoems = (stored.user_poems && Array.isArray(stored.user_poems)) ? stored.user_poems : [];
+      const stored = await Storage.get(storageKey);
+      userPoems = Array.isArray(stored) ? stored : [];
+      if (english) {
+        const cached = await Storage.get('online_poems_en');
+        onlinePoems = Array.isArray(cached)
+          ? cached.filter(poem => poem?.source === 'PoetryDB' && typeof poem.full === 'string') : [];
+      }
     } catch (e) { console.warn('[诗词] 读取用户库失败:', e); }
-    const defaultPoems = window.POEMS || [];
+    if (english !== (I18n.lang === 'en')) return;
+    const defaultPoems = english ? (window.EN_POEMS || []) : (window.POEMS || []);
     // 合并：用户库 + 默认库（用户库排前面，便于优先展示新获取的诗）
-    const localPool = [...userPoems, ...defaultPoems];
+    const localPool = english && onlinePoems.length >= 2
+      ? [...userPoems, ...onlinePoems]
+      : [...userPoems, ...onlinePoems, ...defaultPoems];
 
-    // 以日期为种子：同一天内刷新始终是同一首（真·每日一句）
-    const now = new Date();
-    const daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
-    if (localPool.length > 0) {
-      this.renderPoem(localPool[daySeed % localPool.length]);
+    // 每次打开换一首；分别记住中英文上次展示的诗，避免连续重复。
+    const identity = poem => `${poem.title || ''}\u0000${poem.author || ''}\u0000${poem.excerpt || ''}`;
+    const seen = new Set();
+    const uniquePool = localPool.filter(poem => {
+      const key = identity(poem);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (uniquePool.length > 0) {
+      const lastKey = english ? 'last_poem_en' : 'last_poem_zh';
+      let last = '';
+      try { last = localStorage.getItem(lastKey) || ''; } catch (e) { /* 缓存不可用 */ }
+      const choices = uniquePool.filter(poem => identity(poem) !== last);
+      const candidates = choices.length ? choices : uniquePool;
+      const selected = candidates[Math.floor(Math.random() * candidates.length)];
+      this.renderPoem(selected);
+      try { localStorage.setItem(lastKey, identity(selected)); } catch (e) { /* 缓存不可用 */ }
     } else {
       console.warn('[诗词] 本地库为空，无法展示');
     }
 
     // 在线时后台获取一首新诗入库（不阻塞展示）
-    if (navigator.onLine) {
+    if (english) {
+      EnglishPoetry.refresh();
+    } else if (navigator.onLine) {
       this.fetchOnlinePoem().then(async (online) => {
         if (!online) return;
         // 校验是否有全文，且全文长度大于名句（避免只有一句的污染库）
@@ -528,8 +597,7 @@ const App = {
         if (exists) return;
         const merged = [online, ...cur].slice(0, 500);
         await Storage.setAll({ user_poems: merged });
-        // 用新获取的诗替换当前展示（当日首次获取到新诗时）
-        this.renderPoem(online);
+        // 本次只入库，下次打开再参与选择，避免正在阅读时诗句突然变化。
       }).catch((err) => { console.warn('[诗词] 后台获取异常:', err); });
     }
   },
@@ -538,11 +606,29 @@ const App = {
     const root = document.getElementById('dailyQuote');
     if (!root) return;
     root.querySelector('.quote-text').textContent = p.excerpt || '';
-    root.querySelector('.quote-title').textContent = `《${p.title || '佚名'}》`;
-    root.querySelector('.quote-author').textContent = p.author || '';
+    root.querySelector('.quote-title').textContent = I18n.lang === 'en'
+      ? (p.title || 'Untitled') : `《${p.title || '佚名'}》`;
+    const authorEl = root.querySelector('.quote-author');
+    authorEl.textContent = p.author || '';
+    authorEl.hidden = !p.author;
+    const sourceEl = document.getElementById('quoteSource');
+    if (sourceEl) sourceEl.hidden = p.source !== 'PoetryDB';
     const fullEl = root.querySelector('.quote-full');
     fullEl.innerHTML = this.formatPoem(p.full || p.excerpt || '');
     root.classList.remove('expanded');
+  },
+
+  refreshLanguage() {
+    this.greeting();
+    this.heroTitle();
+    this.dailyQuote();
+    if (typeof Search !== 'undefined') {
+      Search._lastHistorySig = '';
+      Search.renderHistory(document.getElementById('searchInput')?.value.trim() || '');
+      Search.renderPopover();
+    }
+    if (typeof Bookmarks !== 'undefined') Bookmarks.refreshLanguage?.();
+    if (typeof WestiePet !== 'undefined') WestiePet.refreshLanguage?.();
   },
 
   // 向 background 发送 FETCH_POEM 消息，带一次重试
@@ -659,6 +745,11 @@ const App = {
   formatPoem(text) {
     if (!text) return '';
     const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if (I18n.lang === 'en') {
+      return text.split(/\r?\n/).map(line => line.trim()
+        ? `<span class="poem-line">${escape(line)}</span>`
+        : '<span class="poem-gap"></span>').join('');
+    }
     // 按主要停顿标点断句：逗号、句号、问号、感叹号、分号
     // 顿号（、）保留在当前句中不拆分，保持词的句读节奏
     const sentences = text.split(/(?<=[，。？！；])/).map(s => s.trim()).filter(Boolean);
@@ -713,15 +804,19 @@ const App = {
     const apply = () => {
       document.body.classList.toggle('perf-mode', on);
       btn.classList.toggle('on', on);
-      btn.textContent = on ? '性能：开' : '性能：关';
+      btn.textContent = on ? I18n.t('性能：开', 'Perf: On')
+        : I18n.t('性能：关', 'Perf: Off');
     };
     apply();
+    document.addEventListener('astudy:languagechange', apply);
 
     btn.addEventListener('click', async () => {
       on = !on;
       apply();
       await Storage.setSetting('perf_mode', on);
-      this.toast(on ? '性能模式已开启：模糊与粒子已关闭' : '性能模式已关闭：恢复全部动效', 'ok');
+      this.toast(on
+        ? I18n.t('性能模式已开启：模糊与粒子已关闭', 'Performance mode on: blur and particles are off')
+        : I18n.t('性能模式已关闭：恢复全部动效', 'Performance mode off: visual effects restored'), 'ok');
     });
   },
 
@@ -745,13 +840,17 @@ const App = {
 
   // 获取当前生效的诗词库（用户库 + 默认库合并，按 title+author 去重）
   async getCurrentPoems() {
-    const stored = await Storage.getAll('user_poems');
-    const userPoems = (stored.user_poems && Array.isArray(stored.user_poems)) ? stored.user_poems : [];
-    const defaultPoems = window.POEMS || [];
+    const english = I18n.lang === 'en';
+    const stored = await Storage.get(english ? 'user_poems_en' : 'user_poems');
+    const userPoems = Array.isArray(stored) ? stored : [];
+    const cached = english ? await Storage.get('online_poems_en') : [];
+    const onlinePoems = Array.isArray(cached)
+      ? cached.filter(poem => poem?.source === 'PoetryDB') : [];
+    const defaultPoems = english ? (window.EN_POEMS || []) : (window.POEMS || []);
     // 合并并去重（用户库优先）
     const seen = new Set();
     const merged = [];
-    for (const p of [...userPoems, ...defaultPoems]) {
+    for (const p of [...userPoems, ...onlinePoems, ...defaultPoems]) {
       const key = (p.title || '') + '|' + (p.author || '');
       if (seen.has(key)) continue;
       seen.add(key);
@@ -763,35 +862,42 @@ const App = {
   // 导出为 JSON 文件
   async exportPoems() {
     const poems = await this.getCurrentPoems();
-    if (!poems.length) { this.toast('诗词库为空，无法导出', 'err'); return; }
-    this.downloadJson(poems, 'poems', `已导出 ${poems.length} 首诗词`);
+    if (!poems.length) { this.toast(I18n.t('诗词库为空，无法导出', 'No poems to export'), 'err'); return; }
+    this.downloadJson(poems, I18n.lang === 'en' ? 'poems_en' : 'poems',
+      I18n.t(`已导出 ${poems.length} 首诗词`, `Exported ${poems.length} poems`));
   },
 
   // 导入 JSON 文件，校验并替换当前诗词库
   importPoems(file) {
+    const english = I18n.lang === 'en';
     const reader = new FileReader();
     reader.onload = async (ev) => {
       try {
         const data = JSON.parse(ev.target.result);
-        if (!Array.isArray(data)) { this.toast('格式错误：应为数组', 'err'); return; }
+        if (!Array.isArray(data)) { this.toast(I18n.t('格式错误：应为数组', 'Invalid format: expected an array'), 'err'); return; }
         // 校验每条记录的必需字段
         const valid = [];
         let bad = 0;
         for (const it of data) {
           if (it && typeof it.title === 'string' && typeof it.author === 'string'
               && typeof it.excerpt === 'string' && typeof it.full === 'string') {
-            valid.push({ title: it.title, author: it.author, excerpt: it.excerpt, full: it.full });
+            valid.push({
+              title: it.title, author: it.author, excerpt: it.excerpt, full: it.full,
+              ...(it.source === 'PoetryDB'
+                ? { source: 'PoetryDB', sourceUrl: 'https://poetrydb.org/' } : {})
+            });
           } else { bad++; }
         }
-        if (!valid.length) { this.toast('未发现有效诗词记录', 'err'); return; }
-        await Storage.setAll({ user_poems: valid });
-        this.dailyQuote();
+        if (!valid.length) { this.toast(I18n.t('未发现有效诗词记录', 'No valid poems found'), 'err'); return; }
+        await Storage.set(english ? 'user_poems_en' : 'user_poems', valid);
+        if (english === (I18n.lang === 'en')) this.dailyQuote();
         const msg = bad > 0
-          ? `已导入 ${valid.length} 首（${bad} 条格式不符已跳过）`
-          : `已导入 ${valid.length} 首诗词`;
+          ? I18n.t(`已导入 ${valid.length} 首（${bad} 条格式不符已跳过）`,
+            `Imported ${valid.length} poems (${bad} invalid entries skipped)`)
+          : I18n.t(`已导入 ${valid.length} 首诗词`, `Imported ${valid.length} poems`);
         this.toast(msg, 'ok');
       } catch (err) {
-        this.toast('导入失败：JSON 解析错误', 'err');
+        this.toast(I18n.t('导入失败：JSON 解析错误', 'Import failed: invalid JSON'), 'err');
       }
     };
     reader.readAsText(file, 'utf-8');
@@ -799,9 +905,11 @@ const App = {
 
   // 恢复为内置默认诗词库
   async resetPoems() {
-    await Storage.removeKey('user_poems');
+    await Storage.removeKey(I18n.lang === 'en' ? 'user_poems_en' : 'user_poems');
     this.dailyQuote();
-    this.toast(`已恢复为内置诗词库（${(window.POEMS || []).length} 首）`, 'ok');
+    this.toast(I18n.lang === 'en'
+      ? `Restored ${window.EN_POEMS?.length || 0} built-in poems`
+      : `已恢复为内置诗词库（${(window.POEMS || []).length} 首）`, 'ok');
   },
 
   // 清理用户库中只有名句没有全文的记录
@@ -837,18 +945,18 @@ const App = {
   },
 
   async refreshBackgrounds(button) {
-    if (!navigator.onLine) { this.toast('当前离线，无法获取新背景', 'err'); return; }
+    if (!navigator.onLine) { this.toast(I18n.t('当前离线，无法获取新背景', 'You are offline. Could not fetch new backgrounds'), 'err'); return; }
     button.disabled = true;
-    this.toast('正在获取 10 张新背景，请稍候');
+    this.toast(I18n.t('正在获取 10 张新背景，请稍候', 'Fetching 10 new backgrounds…'));
     try {
       const ok = await this.updateBackgrounds(null, this.backgroundDateKey());
-      if (!ok) { this.toast('获取未全部成功，已保留原来的背景', 'err'); return; }
+      if (!ok) { this.toast(I18n.t('获取未全部成功，已保留原来的背景', 'Could not fetch all images. Kept your current backgrounds'), 'err'); return; }
       await Storage.setAll({ bg_refresh_applied: this.backgroundRefreshRequest });
       const blobs = (await IDB.get('bg_blobs')) || [];
       this.showRandomBackground(blobs, document.getElementById('bgImage'));
-      this.toast('已更换 10 张背景；导出离线包可带走', 'ok');
+      this.toast(I18n.t('已更换 10 张背景；导出离线包可带走', 'Updated 10 backgrounds. Export an offline pack to share them'), 'ok');
     } catch (e) {
-      this.toast('更换失败，已保留原来的背景', 'err');
+      this.toast(I18n.t('更换失败，已保留原来的背景', 'Update failed. Kept your current backgrounds'), 'err');
     } finally {
       button.disabled = false;
     }
@@ -858,14 +966,14 @@ const App = {
   async exportBackgrounds() {
     let blobs = (await IDB.get('bg_blobs')) || [];
     if (!Array.isArray(blobs) || !blobs.length) {
-      this.toast('暂无缓存背景图，联网使用几天后再导出', 'err');
+      this.toast(I18n.t('暂无缓存背景图，联网使用几天后再导出', 'No cached backgrounds yet'), 'err');
       return;
     }
     const images = [];
     for (const b of blobs) {
       try { images.push(await BlobUtil.blobToDataUrl(b)); } catch (e) { /* 跳过损坏项 */ }
     }
-    if (!images.length) { this.toast('图片数据均已损坏，无法导出', 'err'); return; }
+    if (!images.length) { this.toast(I18n.t('图片数据均已损坏，无法导出', 'No usable images to export'), 'err'); return; }
     const payload = {
       type: 'yijianshufang-backgrounds',
       version: 1,
@@ -883,20 +991,20 @@ const App = {
         const data = JSON.parse(ev.target.result);
         // 兼容两种格式：{ images: [...] } 或纯数组
         const list = Array.isArray(data) ? data : (data && Array.isArray(data.images) ? data.images : null);
-        if (!list) { this.toast('格式错误：不是有效的背景图文件', 'err'); return; }
+        if (!list) { this.toast(I18n.t('格式错误：不是有效的背景图文件', 'Invalid background file'), 'err'); return; }
         const candidates = list.filter(s => typeof s === 'string' && s.startsWith('data:image/'));
-        if (!candidates.length) { this.toast('文件中没有可用的背景图', 'err'); return; }
-        this.toast(`正在校验 ${candidates.length} 张图片...`);
+        if (!candidates.length) { this.toast(I18n.t('文件中没有可用的背景图', 'No usable backgrounds in this file'), 'err'); return; }
+        this.toast(I18n.t(`正在校验 ${candidates.length} 张图片...`, `Checking ${candidates.length} images…`));
         // 逐张实际解码，剔除损坏数据
         const results = await Promise.all(candidates.map(s => this.testImageData(s)));
         const validDataUrls = candidates.filter((_, i) => results[i]);
-        if (!validDataUrls.length) { this.toast('图片数据均已损坏，无法导入', 'err'); return; }
+        if (!validDataUrls.length) { this.toast(I18n.t('图片数据均已损坏，无法导入', 'No usable images to import'), 'err'); return; }
         // 转 Blob 入库
         const blobs = [];
         for (const dataUrl of validDataUrls.slice(0, 10)) {
           try { blobs.push(await BlobUtil.dataUrlToBlob(dataUrl)); } catch (e) { /* 跳过 */ }
         }
-        if (!blobs.length) { this.toast('图片数据均已损坏，无法导入', 'err'); return; }
+        if (!blobs.length) { this.toast(I18n.t('图片数据均已损坏，无法导入', 'No usable images to import'), 'err'); return; }
         // bg_last_fetch 置为今天，避免导入当天触发新下载把导入的图挤出去
         await IDB.set('bg_blobs', blobs);
         await Storage.setAll({
@@ -905,12 +1013,12 @@ const App = {
         });
         this.loadBackground();
         const bad = candidates.length - blobs.length;
-        let msg = `已导入 ${blobs.length} 张背景图`;
-        if (bad > 0) msg += `（${bad} 张损坏已跳过）`;
-        if (validDataUrls.length > 10) msg += '（超出上限仅保留 10 张）';
+        let msg = I18n.t(`已导入 ${blobs.length} 张背景图`, `Imported ${blobs.length} backgrounds`);
+        if (bad > 0) msg += I18n.t(`（${bad} 张损坏已跳过）`, ` (${bad} damaged images skipped)`);
+        if (validDataUrls.length > 10) msg += I18n.t('（超出上限仅保留 10 张）', ' (kept only the first 10)');
         this.toast(msg, 'ok');
       } catch (err) {
-        this.toast('导入失败：JSON 解析错误', 'err');
+        this.toast(I18n.t('导入失败：JSON 解析错误', 'Import failed: invalid JSON'), 'err');
       }
     };
     reader.readAsText(file, 'utf-8');
@@ -973,7 +1081,8 @@ const App = {
     const current = pool.find(item => this.cleanHeroTitle(item.hitokoto) === shown);
     const heroQuotes = current ? [current, ...pool.filter(item => item !== current)] : pool;
     if (!images.length && !heroQuotes.length) {
-      this.toast('暂无已获取的背景和在线短句，先联网打开页面', 'err');
+      this.toast(I18n.t('暂无已获取的背景和在线短句，先联网打开页面',
+        'No cached content to export yet'), 'err');
       return;
     }
     const payload = {
@@ -982,7 +1091,8 @@ const App = {
       heroQuotes: heroQuotes.map(item => this.cleanOfflineQuote(item))
     };
     this.downloadJson(payload, 'offline-pack',
-      `已导出 ${images.length} 张背景、${heroQuotes.length} 条短句；将文件放到扩展文件夹`,
+      I18n.t(`已导出 ${images.length} 张背景、${heroQuotes.length} 条短句；将文件放到扩展文件夹`,
+        `Exported offline pack with ${images.length} backgrounds`),
       'offline-pack.json');
   },
 
@@ -991,14 +1101,15 @@ const App = {
       const result = await this.applyOfflinePack(JSON.parse(await file.text()),
         { replace: true, validateImages: true });
       if (!result.images && !result.heroQuotes) {
-        this.toast('离线包内没有可用的背景或短句', 'err');
+        this.toast(I18n.t('离线包内没有可用的背景或短句', 'No usable content in this offline pack'), 'err');
         return;
       }
       if (result.images) this.loadBackground();
       if (result.heroQuotes) this.heroTitle();
-      this.toast(`已导入 ${result.images} 张背景、${result.heroQuotes} 条短句`, 'ok');
+      this.toast(I18n.t(`已导入 ${result.images} 张背景、${result.heroQuotes} 条短句`,
+        `Imported offline pack with ${result.images} backgrounds`), 'ok');
     } catch (e) {
-      this.toast('导入失败：离线包格式错误', 'err');
+      this.toast(I18n.t('导入失败：离线包格式错误', 'Import failed: invalid offline pack'), 'err');
     }
   },
 
